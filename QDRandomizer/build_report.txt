@@ -1,0 +1,58 @@
+Items without pickup-class PickupGraphics rest transforms: ['trw_homing_dagger', 'wep_ow_spikedclub', 'wep_plasmagun']
+Map slots: 930, shop slots: 47, drop slots: 199, quest slots: 20
+Randomisable slot counts by category (excluding starter slot): {'Consumables': 885, 'Weapons': 65, 'Food': 113, 'Daggers': 46, 'Treasure': 58, 'Accessories': 29}
+Token counts by category (including starter token): {'Consumables': 885, 'Weapons': 66, 'Food': 113, 'Daggers': 46, 'Treasure': 58, 'Accessories': 29}
+Food pool items (6): ['upgrade_attackspeed', 'upgrade_damage', 'upgrade_energyrate', 'upgrade_healing', 'upgrade_health', 'upgrade_ultracharge']
+Food slots: total 113 (map 104, shop 0, drop 0, quest 9); RewardList patches 9
+Fixed source bundles: [('100_GR', 'COL_1Ruin_FlyingSword', ['wep_flyingsword', 'upgrade_dashes'])]
+Partially randomized pickup bundles: [{'map': '100_GR', 'actor': 'Knifebelt_Pickup', 'slot': 'trw_basic_dagger', 'preserve': [{'item': 'key_daggers_unlock', 'path': '/Game/Items/KeyItems/KnifeBelt/KnifeBelt_KeyItem.KnifeBelt_KeyItem', 'count': 1}]}]
+Fixed shop throwable slots (kept original): 18
+Starter: {'map': '100_GR', 'actor': 'Knight_RustySwordPickup', 'item': 'wep_rustysword', 'pickupClass': '/Game/NPCs/Knight/Knight_Ekonta/Knight_RustySwordPickup.Knight_RustySwordPickup_C'}
+Rusted weapons (7): ['wep_rusted_greataxe', 'wep_rusted_greatsword', 'wep_rusted_hammer', 'wep_rusted_leafblade', 'wep_rusted_morningstar', 'wep_rustyspear', 'wep_rustysword']
+Regular cross-map monster spawners: 1531 (ground 1242, flying 177, aquatic 112)
+Elite monster spawners: 35 (ground 33, flying 1, aquatic 1)
+Eye monster spawners: 71 (Looker_Autumn_Default_Data×18, Looker_Default_Data×17, Looker_Dekanima_Data×12, Looker_Rotted_Data×1, Looker_SZ_Data×8, Looker_Sticky_Data×8, Looker_Trap_Data×7)
+Barnacle monster spawners: 24 (Barnacle_Default_Data×18, Barnacle_Disease_Data×6)
+Royal Orbewa Guard slots: 3 (210_AQ_underground|EnemySpawner, 210_AQ_underground|EnemySpawner2, 210_AQ_underground|FishManerSpawner17)
+Fixed Guardian_Fishman_Data slots: 12 (maps: 200_AQ×6, 775_JigekiTemple×6)
+Potion Lizer ordinary slots: 36
+Excluded monster spawners: 35
+Exclusion reason counts: {'Boss EnemyData,name-pattern': 12, 'Boss EnemyData,UseMaxKillCount': 2, 'Boss EnemyData,UseMaxKillCount,name-pattern': 2, 'Boss EnemyData,RequireNamedSaveDataToSpawn,UseMaxKillCount,name-pattern': 1, 'Boss EnemyData': 7, 'UseMaxKillCount': 6, 'name-pattern': 2, 'Boss EnemyData,RequireNamedSaveDataToSpawn,UseMaxKillCount': 2, 'Boss EnemyData,RequireNamedSaveDataToSpawn': 1}
+Unresolved EnemyData raw values (0 classes):
+
+Item metadata problems: []
+Excluded spawner classes (32):
+  AggroLizard_Berserk_Spawner_C
+  AggroLizard_IronSkin_Spawner_C
+  BloodPool_EnemySpawner_C
+  Boner_Black_Mage_Spawner_C
+  Boner_ShrineBoss_Spawner_C
+  Boner_Shrineboss_Demo_Spawner_C
+  DemonSpider_Spawner_C
+  DrillRobot_Miniboss_Spawner_C
+  ExecutionerMiniboss_Spawner_C
+  Fated_Wheeler_MinibossSpawner_C
+  FishWifeEvil_Spawner_C
+  GiantFish_Spawner_BP_C
+  GreenDragon_Spawner_C
+  Hellbat_Spawner_C
+  JosamiBloodLord_Gun_Spawner_C
+  JosamiBloodLord_Sword_Spawner_C
+  JosamiLord_Green_Spawner_C
+  JosamiLord_Spawner_C
+  Josami_Des_BloodPoolSpawner_C
+  LargeRobot_Miniboss_Spawner_C
+  LargeRobot_Rusted_Spawner_C
+  Lordly_Spiker_Miniboss_Spawner_C
+  Miniboss_Stalker_Spawner_C
+  Necronomicon_Boss_Spawner_C
+  Queen_Spawner_BP_C
+  ROSDragon_Spawner_C
+  Sipeha_Spawner_C
+  SnailBull_Miniboss_Spawner_C
+  Stone_Fishman_Spawner_C
+  UndeadKnight_Spawner_C
+  WhaleKing_SZ_Spawner_C
+  WhaleKing_Spawner_C
+Fixed bundles: [('100_GR', 'COL_1Ruin_FlyingSword', ['wep_flyingsword', 'upgrade_dashes'])]
+Rusted weapons: ['wep_rusted_greataxe', 'wep_rusted_greatsword', 'wep_rusted_hammer', 'wep_rusted_leafblade', 'wep_rusted_morningstar', 'wep_rustyspear', 'wep_rustysword']

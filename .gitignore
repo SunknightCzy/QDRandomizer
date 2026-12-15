@@ -1,0 +1,6 @@
+﻿__pycache__/
+*.pyc
+*.log
+QDRandomizer/state/char_*.lua
+QDRandomizer/state/*.log
+
