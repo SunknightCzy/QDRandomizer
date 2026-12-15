@@ -241,6 +241,87 @@ function Layout.migrateFoodPool(data, layout, RNG)
     return true
 end
 
+-- Data version 10 unfixes Fossilized Anemone. Existing layouts were created
+-- before its quest reward slot joined the Accessory pool, so they are missing
+-- that one slot. Preserve every existing target first, remove those targets
+-- from each category's current token multiset, then assign only the leftover
+-- tokens to the newly added slots. Older layouts therefore keep the same
+-- placements for all previously randomized slots; new characters use the
+-- completely rebuilt pool including the newly unfixed reward.
+function Layout.migrateAddedItemSlots(data, layout, RNG)
+    if type(layout) ~= "table" or type(layout.targets) ~= "table" then
+        return nil, "layout targets missing"
+    end
+    local collected = collectItemSlots(data)
+    local rng = RNG.new(layout.seed)
+    local changed = false
+    for _, category in ipairs(data.categories) do
+        local slots = collected.byCategory[category] or {}
+        local remainingTokens = {}
+        for _, token in ipairs(collected.tokens[category] or {}) do
+            remainingTokens[#remainingTokens + 1] = token
+        end
+        if category == "Weapons" then
+            -- The original starter token is restored to the weapon pool,
+            -- then the chosen starter is removed (same rule as generate and
+            -- validate). Without this step the chosen rusted weapon remains
+            -- unmatched when migrating an older layout.
+            remainingTokens[#remainingTokens + 1] = data.starter.item
+            if not removeOne(remainingTokens, layout.starterItem) then
+                return nil, "starter token missing from weapon pool: " .. tostring(layout.starterItem)
+            end
+        end
+        local missing = {}
+        for _, slot in ipairs(slots) do
+            local existing = layout.targets[slot.id]
+            local quantity = slotQuantity(slot)
+            if existing == nil then
+                missing[#missing + 1] = slot
+            elseif quantity > 1 then
+                local grants = layout.grants and layout.grants[slot.id]
+                if type(grants) ~= "table" or #grants ~= quantity then
+                    return nil, "existing bundle has invalid grants: " .. tostring(slot.id)
+                end
+                for _, item in ipairs(grants) do
+                    if not removeOne(remainingTokens, item) then
+                        return nil, "existing bundle target is not in its pool: " .. tostring(slot.id)
+                    end
+                end
+            elseif not removeOne(remainingTokens, existing) then
+                return nil, "existing target is not in its pool: " .. tostring(slot.id)
+            end
+        end
+        if #missing > 0 then
+            local unitsNeeded = 0
+            for _, slot in ipairs(missing) do unitsNeeded = unitsNeeded + slotQuantity(slot) end
+            if #remainingTokens ~= unitsNeeded then
+                return nil, string.format("%s token/new-slot mismatch (%d tokens, %d units)",
+                    tostring(category), #remainingTokens, unitsNeeded)
+            end
+            rng:shuffle(remainingTokens)
+            local tokenIndex = 1
+            layout.grants = layout.grants or {}
+            for _, slot in ipairs(missing) do
+                local quantity = slotQuantity(slot)
+                local assigned = {}
+                for k = 1, quantity do
+                    assigned[k] = remainingTokens[tokenIndex]
+                    tokenIndex = tokenIndex + 1
+                end
+                layout.targets[slot.id] = assigned[1]
+                if quantity > 1 then
+                    layout.grants[slot.id] = assigned
+                end
+                changed = true
+            end
+        elseif #remainingTokens ~= 0 then
+            return nil, string.format("%s has %d unmatched pool tokens and no new slots",
+                tostring(category), #remainingTokens)
+        end
+    end
+    return changed
+end
+
 -- Segregate aquatic (Fisher family) enemy targets from the old shared
 -- non-flying pool. Only slots that are mismatched need swapping; flying and
 -- correctly segregated slots are untouched. Item targets are never changed.

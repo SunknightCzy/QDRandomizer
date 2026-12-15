@@ -1,7 +1,7 @@
 # QDRandomizer — Queen's Domain 随机 Mod
 
-版本：1.3.6  
-数据版本：9  
+版本：1.3.7  
+数据版本：10  
 运行环境：Queen's Domain（Steam / UE4.27）+ UE4SS 4.0.0 或更新版本。
 
 ## 安装
@@ -11,7 +11,7 @@
     `...\QueensDomain\Binaries\Win64\ue4ss\Mods\QDRandomizer`
 3.  保留文件夹内的 `enabled.txt`。
 4.  重启游戏。UE4SS 日志中应出现：
-    `[QDRandomizer] Loaded v1.3.6 (data 9)`。
+    `[QDRandomizer] Loaded v1.3.7 (data 10)`。
 
 如果需要临时关闭：删除或重命名 `enabled.txt` 后重启游戏。已生成的角色布局不会因此被删除；重新启用后仍使用原布局。
 
@@ -41,8 +41,8 @@
 - **投掷物商店条目固定**：Daggers 类别的 18 个商店库存条目全部保持原版、不参与置换，以保留“获得投掷物后该投掷物上架”的关系、原解锁条件以及原库存上限。
 - **`FlyingSwordPedestal` 整包固定**（Holy Sword Endu + Wind Gem）。
 - **`Knifebelt_Pickup` 部分随机**：只随机其中的投掷匕首条目并保留数量 ×3；Dagger Belt 由 Keys 规则固定保留。
-- **额外安全固定**：带 `RuneVisionCharm` / `PitImmunity` 标签的 2 个饰品（Mask of Second Sight、Fossilized Anemone）。这是为了降低能力道具被随机后锁住可选/必要路线的风险，属于推荐清单之外的保护项。
-- 最终**随机布局位置共 1,197 个**（普通物品槽位 1,196 + 初始武器槽 1）；固定的源槽位共 733 个（非料理 Keys 217 + Coin 493 + 流程武器 3 + 额外能力饰品 2 + 投掷物商店条目 18）。
+- **额外能力保护固定**：只保留带 `RuneVisionCharm` 标签的 Mask of Second Sight。Fossilized Anemone 原先因 `ItemTags.PitImmunity` 被当成流程能力道具固定；它只是防危险水域/坑伤害的保险饰品，并非通关必需，v1.3.7 已解除固定，回到 Accessory 随机池。
+- 最终**随机布局位置共 1,198 个**（普通物品槽位 1,197 + 初始武器槽 1）；固定的源槽位共 732 个（非料理 Keys 217 + Coin 493 + 流程武器 3 + 额外能力饰品 1 + 投掷物商店条目 18）。
 
 **商店投掷物例外（主商店 `Shop`）：**
 
@@ -104,13 +104,13 @@
   - `QDRandomizerSeed`（32 位正整数）
   - `QDRandomizerDataVersion`
 - 同时把完整布局写入 `state/char_<seed>.lua`。
-  - 布局包含 1,196 个普通物品槽位、单独的 `starterItem`、以及 **1,664 个**可随机刷怪槽位目标：普通怪 1,531、精英 35、眼类 71、藤壶 24、皇家卫士 3。12 个固定的 `Guardian_Fishman_Data` 槽位（`200_AQ` ×6、`775_JigekiTemple` ×6）不在布局中，按原版生成。
+  - 布局包含 1,197 个普通物品槽位、单独的 `starterItem`、以及 **1,664 个**可随机刷怪槽位目标：普通怪 1,531、精英 35、眼类 71、藤壶 24、皇家卫士 3。12 个固定的 `Guardian_Fishman_Data` 槽位（`200_AQ` ×6、`775_JigekiTemple` ×6）不在布局中，按原版生成。
   - 如果布局文件丢失但数据版本一致，会由种子确定性重建，不会重新随机。
 - 休息、传送、读档、重启都不重新抽取布局。
 - **旧角色**：没有上述种子标记，保持原版内容。旧角色加载时不会补写随机标记。
 - 启用 Mod 后新建的角色才有随机布局；在 Mod 关闭时建立的角色没有标记，之后启用也是旧角色。
 - 该判定依赖游戏在“新游戏/载入槽位”时调用 `ForceLoadNewSlot` 以及 `InitSave` / `SetActiveSave` 的时机；标题界面启动时创建的空白存档对象在没有进入正式新游戏前不会写入随机标记。
-- **数据版本 9 / v1.3.3 兼容性**：物品槽位仍为 1,196 个普通槽位 + starter，投掷物按扩展单位 token 随机并保留 `grants` 发放表；普通怪 1,531 槽、精英池 35 槽、眼类普通池 71 槽、藤壶池 24 槽、皇家卫士池 3 槽，`Guardian_Fishman_Data` 的 12 个槽全部固定。v1.3.3 的 `dataVersion` 为 9。旧布局加载迁移：dataVersion<3 补原不存在的 113 Food；<5 只重建 Dagger 分配并写 `grants`；所有 oldVersion<9 重建全部敌人目标（含眼类池、藤壶专属池、12 个 Guardian 固定和 Potion Lizer 普通槽）。迁移保留全部物品 targets、grants 与 starter。极旧 v1 布局仍含已淘汰物品槽位，保持旧版本，不重新生成。
+- **数据版本 10 / v1.3.7 兼容性**：解除 Fossilized Anemone 固定后，它唯一来源的任务奖励槽 `Q|SecretSkullDoor_NPC_BP|3` 加入 Accessory 池；普通物品槽位 1,196→1,197（加 starter 共 1,198 个随机布局位置），固定源槽位 733→732。旧布局迁移：dataVersion<3 补 113 Food；<5 重建 Dagger 分配并写 `grants`；<9 重建全部敌人目标；<10 用当前卡池 token 扣除现有目标后，把剩余 token 分配给新增槽位（旧角色原有目标不变，新增 Anemone 槽位会得到剩余的 Fossilized Anemone token）。新角色直接按完整 1,197 槽随机。迁移保留全部现有物品 targets、grants 与 starter。极旧 v1 布局仍含已淘汰物品槽位，保持旧版本，不重新生成。
 
 ## 配置
 
@@ -144,12 +144,12 @@ return {
 ## 验证记录与已知限制
 
 已经完成的离线/游戏内 API 级验证：
-- 使用 Lua 5.4 测试运行器验证 109 个种子（v1.3.3 / 数据版本 9）：1,196 个普通物品槽位 + starter；普通怪 1,531 槽（地面 1,242、飞行 177、水生 112），精英 35 槽（地面 33、飞行 1、水生 1），眼类 71 槽（7 个 EnemyData，全地面），藤壶 24 槽（Barnacle_Default 18 + Barnacle_Disease 6，全地面），皇家卫士 3 槽，固定 Guardian 12 槽。三档普通池、精英池、眼类池、藤壶池、皇家池按各自 token 集合一一置换；眼类和藤壶不再出现在普通三档池/精英池；旧版→v9 敌人迁移通过校验。其余投掷物、Food、Potion Lizer、Potion Lizer 真实名称、Guardian 固定等计数测试保持通过。
+- 使用 Lua 5.4 测试运行器验证 109 个种子（v1.3.7 / 数据版本 10）：1,197 个普通物品槽位 + starter；普通怪 1,531 槽（地面 1,242、飞行 177、水生 112），精英 35 槽（地面 33、飞行 1、水生 1），眼类 71 槽（7 个 EnemyData，全地面），藤壶 24 槽（Barnacle_Default 18 + Barnacle_Disease 6，全地面），皇家卫士 3 槽，固定 Guardian 12 槽。三档普通池、精英池、眼类池、藤壶池、皇家池按各自 token 集合一一置换；眼类和藤壶不再出现在普通三档池/精英池；旧版→v9 敌人迁移通过校验。其余投掷物、Food、Potion Lizer、Potion Lizer 真实名称、Guardian 固定等计数测试保持通过。
 - 以当前角色 seed 1367823839 的 v1 布局做只读迁移测试：保留原有全部 1,100 个目标，仅新增 113 个 Food 目标（共 1,213 个）；再次迁移无变化。另测从 v3 布局删去 Food 后迁移，非 Food 目标逐一保持不变，且同种子迁移结果一致。
 - 在游戏标题界面运行 UE4SS 探针：确认全部钩子 UFunction 路径存在，蓝图层钩子在启动后重试可以成功安装；确认 `LoadAsset` 必须优先使用完整 `/Package/Object` 路径；确认地图/任务/掉落/商店相关数据结构、CDO 组件模板、`ItemsToGrant` TMap、`NamedSaveData` 读写和商店 Stock 改写 API 可用。
 - 已确认标题界面启动时创建空白存档对象不会立刻写入种子（推荐口径改为：只在用户真正加载/新建槽位时写入）。
 - 使用只读标题界面探针确认 UE4SS 4.0.0 的 Blueprint `RegisterHook` 单回调是 post-hook：回调中读到的是原函数修改后的状态。因此地图拾取在 `ReceiveBeginPlay` / `Activate` / `SetState` / `RefreshFullState` / `RestoreGrantedItemsFromSave` / `Restore State From Save Data` / `HideToWaitForActivation` / `Interact` / `Pickup` 返回后重新应用映射；并对 `TreasurePickup_Base`、`Food_Pickup_Base`、`Food_Pedestal_Base`、`GoldCrab_Pickup` 和初始短剑的 override 分别挂钩。
-- 新增 `tests/pickup_hook_coverage.py` 静态覆盖检查：遍历布局数据中的 171 个可随机拾取来源类（地图、任务、初始武器）的继承链，确认每个 override 的拾取生命周期函数都有对应的 `installBlueprintHook`。该检查发现了原先的覆盖缺口并已修复：`TreasurePickup_Base` 的 49 个槽位、`GoldCrab_Pickup`、Food 基类的 `Pickup`/`Interact`、`ItemPickup_Base.HideToWaitForActivation` 等。
+- 新增 `tests/pickup_hook_coverage.py` 静态覆盖检查：遍历布局数据中的 172 个可随机拾取来源类（地图、任务、初始武器）的继承链，确认每个 override 的拾取生命周期函数都有对应的 `installBlueprintHook`。该检查发现了原先的覆盖缺口并已修复：`TreasurePickup_Base` 的 49 个槽位、`GoldCrab_Pickup`、Food 基类的 `Pickup`/`Interact`、`ItemPickup_Base.HideToWaitForActivation` 等。
 - v1.2.1 以只读标题界面探针实际加载了 `ItemPickup_Base`、`TreasurePickup_Base`、`GoldCrab_Pickup`、`Food_Pickup_Base`、`Food_Pedestal_Base`、`Knight_RustySwordPickup` 类；日志确认全部 29 个 Blueprint 钩子注册安装成功（26 个拾取生命周期钩子 + 3 个 GameInstance 钩子）且没有 WARNING，其中 GoldCrab 的 3 个钩子在类由探针加载后通过 NotifyOnNewObject 安装成功。
 - v1.2.2 对用户实际运行日志做回放分析：在已访问地图的 338 个可随机槽位中，323 个可通过精确名或去掉末尾 `_<数字>` 后缀匹配；日志中 203 个独立的 `slot=false` 身份可由此归一化到已有槽位。43 个不同目标曾报 `Target pickup has no PickupGraphics component`，原因是 CDO 组件模板被 `IsValid()` 判为无效。另核对全部 205 个目标物品的 pickup 类元数据，修正 5 个指向视觉类或错误拾取类的问题。修复后的完整实机视觉和宝箱流程仍需重启游戏验收。
 - v1.2.2 的首次实机运行在第一次 `SetStaticMesh` 成功后崩溃（`EXCEPTION_ACCESS_VIOLATION`，发生在后续相对变换/材质数组写入阶段）。v1.2.3 已移除这些危险写入，只保留 `SetStaticMesh`。用一次性新档（seed `1951466912`）验证：创建角色后进入地图并运行至 10:34:39，共完成 67 个不同目标的网格同步，无崩溃、无 `PickupGraphics`/设置网格警告。测试后已关闭测试进程，恢复测试前的 SaveGames 与 `state`，并删除测试布局。
@@ -205,6 +205,7 @@ return {
 - v1.3.5 回滚 v1.3.4 的缩放与木箱旋转修改：缩放恢复为 A 自身 `visual.scale`（按 B 根世界缩放补偿），取消统一世界缩放1；旋转取消所有 `fromChest` 的 Yaw −90° 本地修正，地图/木箱都只使用 B 根摆放锚点 + A 的 rest rotation；同时移除构建数据中的 `fromChest` 标记。模组版本 1.3.5，dataVersion 仍为 9，布局结构与目标不变。
 - v1.3.6 实验：把所有随机地图/木箱拾取物的 B 根组件世界缩放定为1（`DefaultSceneRoot.RelativeScale3D=(1,1,1)`，失败回退 `SetActorScale3D(1,1,1)`）；子组件缩放直接使用 A 的 `visual.scale`。旋转不新增木箱偏移。dataVersion 仍为9，模组版本1.3.6。
 - v1.3.4 曾尝试将地图/木箱随机物品最终世界缩放统一为1，并给木箱来源槽位加 Yaw −90° 修正；v1.3.5 已按反馈全部回滚。
-- 额外固定了 Mask of Second Sight、Fossilized Anemone 两个能力饰品。
+- v1.3.7 解除 Fossilized Anemone 固定并放回 Accessory 随机池：它的唯一来源槽位 `Q|SecretSkullDoor_NPC_BP|3`（Strange Voices 的 40 个 Strange Silver Etched Skulls 任务奖励）从固定名单转入 `questSlots`；补充 `AnemoneFossil_Pickup_C` 拾取视觉/生命周期元数据。普通物品槽位由 1,196 增至 1,197（加 starter 共 1,198 个随机布局位置），固定源槽位由 733 降至 732。数据版本升至 10；新增 `Layout.migrateAddedItemSlots` 迁移，旧随机布局保留全部已有物品目标，仅给新增槽补发当前池剩余 token（旧布局该槽保持 Anemone）。可随机拾取来源类由 171 增至 172。
+- 早期版本曾额外固定 Mask of Second Sight、Fossilized Anemone 两个能力饰品；v1.3.7 起只保留 Mask of Second Sight 固定，Fossilized Anemone 已回到 Accessory 池。
 
 以上修正均已写入最新 `Scripts/qdr_data.lua` 与 `build_report.txt`，以实现阶段数据为准。

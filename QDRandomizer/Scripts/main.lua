@@ -395,6 +395,7 @@ local function layoutForSeed(seed, storedVersion)
                 local foodChanged = false
                 local daggerChanged = false
                 local enemyChanged = false
+                local itemSlotsChanged = false
                 if oldVersion < 3 then
                     local ok, changed, migrateErr = pcall(Layout.migrateFoodPool, data, layout, RNG)
                     if not ok or changed == nil then
@@ -427,6 +428,17 @@ local function layoutForSeed(seed, storedVersion)
                         enemyChanged = changed
                     end
                 end
+                if okLayout and oldVersion < 10 then
+                    local ok, changed, migrateErr = pcall(Layout.migrateAddedItemSlots, data, layout, RNG)
+                    if not ok or changed == nil then
+                        okLayout = false
+                        warnOnce("item-slot-migration",
+                            "Could not add newly randomized item slots to existing layout: "
+                            .. tostring(changed) .. " / " .. tostring(migrateErr))
+                    else
+                        itemSlotsChanged = changed
+                    end
+                end
                 if okLayout then
                     layout.dataVersion = data.dataVersion
                     layout.modVersion = data.modVersion
@@ -449,6 +461,7 @@ local function layoutForSeed(seed, storedVersion)
                         if foodChanged then notes[#notes + 1] = "Food placements added" end
                         if daggerChanged then notes[#notes + 1] = "throwable quantities re-pooled" end
                         if enemyChanged then notes[#notes + 1] = "enemy pools rebuilt" end
+                        if itemSlotsChanged then notes[#notes + 1] = "newly randomized item slots added" end
                         if #notes == 0 then notes[#notes + 1] = "metadata refreshed" end
                         say("Migrated existing layout to data version " .. tostring(data.dataVersion)
                             .. ": " .. table.concat(notes, ", ") .. "; item targets preserved")

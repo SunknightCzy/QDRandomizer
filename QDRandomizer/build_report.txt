@@ -1,7 +1,7 @@
 Items without pickup-class PickupGraphics rest transforms: ['trw_homing_dagger', 'wep_ow_spikedclub', 'wep_plasmagun']
-Map slots: 930, shop slots: 47, drop slots: 199, quest slots: 20
-Randomisable slot counts by category (excluding starter slot): {'Consumables': 885, 'Weapons': 65, 'Food': 113, 'Daggers': 46, 'Treasure': 58, 'Accessories': 29}
-Token counts by category (including starter token): {'Consumables': 885, 'Weapons': 66, 'Food': 113, 'Daggers': 46, 'Treasure': 58, 'Accessories': 29}
+Map slots: 930, shop slots: 47, drop slots: 199, quest slots: 21
+Randomisable slot counts by category (excluding starter slot): {'Consumables': 885, 'Weapons': 65, 'Food': 113, 'Daggers': 46, 'Treasure': 58, 'Accessories': 30}
+Token counts by category (including starter token): {'Consumables': 885, 'Weapons': 66, 'Food': 113, 'Daggers': 46, 'Treasure': 58, 'Accessories': 30}
 Food pool items (6): ['upgrade_attackspeed', 'upgrade_damage', 'upgrade_energyrate', 'upgrade_healing', 'upgrade_health', 'upgrade_ultracharge']
 Food slots: total 113 (map 104, shop 0, drop 0, quest 9); RewardList patches 9
 Fixed source bundles: [('100_GR', 'COL_1Ruin_FlyingSword', ['wep_flyingsword', 'upgrade_dashes'])]
