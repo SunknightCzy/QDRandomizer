@@ -113,10 +113,11 @@ end
 
 local RNG, rngErr = loadLuaModule("qdr_rng.lua")
 local Layout, layoutErr = loadLuaModule("qdr_layout.lua")
+local Visual, visualErr = loadLuaModule("qdr_visual.lua")
 local data, dataErr = loadLuaModule("qdr_data.lua", {})
-if not RNG or not Layout or not data then
+if not RNG or not Layout or not Visual or not data then
     say("Could not load QDRandomizer modules: "
-        .. tostring(rngErr or layoutErr or dataErr))
+        .. tostring(rngErr or layoutErr or visualErr or dataErr))
     return
 end
 if type(data) ~= "table" or type(data.items) ~= "table" or type(data.categories) ~= "table" then
@@ -855,7 +856,7 @@ local function readPickupAnchorScale(actor)
         end
         return 1
     end
-    return { x = component("x"), y = component("y"), z = component("z") }
+    return { X = component("x"), Y = component("y"), Z = component("z") }
 end
 
 local function normalizePickupAnchorScale(actor, targetKey)
@@ -869,9 +870,17 @@ local function normalizePickupAnchorScale(actor, targetKey)
         local ok, err = pcall(function()
             root.RelativeScale3D = { X = 1, Y = 1, Z = 1 }
         end)
-        if ok then return true end
-        warnOnce("visual-anchor-scale-" .. tostring(targetKey),
-            "Could not normalize pickup root scale for " .. tostring(targetKey) .. ": " .. tostring(err))
+        if ok then
+            local readback = Visual.readVector(root, "RelativeScale3D")
+            -- If readback is unavailable (an old UE4SS build), trust the
+            -- successful write. When it is numeric, require the value to stick.
+            if readback == nil or Visual.vectorClose(readback, { X = 1, Y = 1, Z = 1 }, 0.002) then
+                return true
+            end
+        else
+            warnOnce("visual-anchor-scale-" .. tostring(targetKey),
+                "Could not normalize pickup root scale for " .. tostring(targetKey) .. ": " .. tostring(err))
+        end
     end
     local ok, err = pcall(function()
         actor:SetActorScale3D({ X = 1, Y = 1, Z = 1 })
@@ -879,8 +888,17 @@ local function normalizePickupAnchorScale(actor, targetKey)
     if not ok then
         warnOnce("visual-anchor-scale-" .. tostring(targetKey),
             "Could not set pickup actor scale to 1 for " .. tostring(targetKey) .. ": " .. tostring(err))
+        return false
     end
-    return ok
+    local readback = readPickupAnchorScale(actor)
+    if not Visual.vectorClose(readback, { X = 1, Y = 1, Z = 1 }, 0.002) then
+        warnOnce("visual-anchor-scale-readback-" .. tostring(targetKey),
+            "Pickup root scale did not become 1 for " .. tostring(targetKey)
+            .. " (readback X=" .. tostring(readback.X) .. ", Y=" .. tostring(readback.Y)
+            .. ", Z=" .. tostring(readback.Z) .. ")")
+        return false
+    end
+    return true
 end
 
 local function syncPickupVisuals(actor, targetKey, useTargetRestTransform, useTargetScale)
@@ -932,6 +950,8 @@ local function syncPickupVisuals(actor, targetKey, useTargetRestTransform, useTa
             .. " for " .. tostring(targetKey))
         return
     end
+    local previousMesh
+    local previousMeshReadOk = pcall(function() previousMesh = destGraphics.StaticMesh end)
     local setOk, setResult = pcall(function() return destGraphics:SetStaticMesh(sourceMesh) end)
     local sameMesh = false
     if setOk and setResult == false then
@@ -965,42 +985,90 @@ local function syncPickupVisuals(actor, targetKey, useTargetRestTransform, useTa
         local loc = visual.location or {}
         local rot = visual.rotation or {}
         local scale = visual.scale or {}
+        local desiredLocation = {
+            X = tonumber(loc.x) or 0,
+            Y = tonumber(loc.y) or 0,
+            Z = tonumber(loc.z) or 0,
+        }
+        local desiredRotation = {
+            Pitch = tonumber(rot.pitch) or 0,
+            Yaw = tonumber(rot.yaw) or 0,
+            Roll = tonumber(rot.roll) or 0,
+        }
+        local desiredWorldScale = {
+            X = tonumber(scale.x) or 1,
+            Y = tonumber(scale.y) or 1,
+            Z = tonumber(scale.z) or 1,
+        }
+        -- Snapshot the original root scale and child transform before any
+        -- write. If a write does not stick, both are restored and the source
+        -- StaticMesh is put back so the actor never stays half-transformed.
+        local transformBefore = Visual.captureTransform(actor, destGraphics)
         if useTargetScale and not useTargetRestTransform then
             normalizePickupAnchorScale(actor, targetKey)
         end
         local rootScale = readPickupAnchorScale(actor)
+        local desiredChildScale = {
+            X = desiredWorldScale.X / rootScale.X,
+            Y = desiredWorldScale.Y / rootScale.Y,
+            Z = desiredWorldScale.Z / rootScale.Z,
+        }
         local okLoc, errLoc = pcall(function()
-            destGraphics.RelativeLocation = {
-                X = tonumber(loc.x) or 0,
-                Y = tonumber(loc.y) or 0,
-                Z = tonumber(loc.z) or 0,
-            }
+            destGraphics.RelativeLocation = desiredLocation
         end)
         if not okLoc then
             warnOnce("visual-location-" .. tostring(targetKey),
                 "Could not set pickup location for " .. tostring(targetKey) .. ": " .. tostring(errLoc))
         end
         local okRot, errRot = pcall(function()
-            destGraphics.RelativeRotation = {
-                Pitch = tonumber(rot.pitch) or 0,
-                Yaw = tonumber(rot.yaw) or 0,
-                Roll = tonumber(rot.roll) or 0,
-            }
+            destGraphics.RelativeRotation = desiredRotation
         end)
         if not okRot then
             warnOnce("visual-rotation-" .. tostring(targetKey),
                 "Could not set pickup rotation for " .. tostring(targetKey) .. ": " .. tostring(errRot))
         end
         local okScale, errScale = pcall(function()
-            destGraphics.RelativeScale3D = {
-                X = (tonumber(scale.x) or 1) / rootScale.x,
-                Y = (tonumber(scale.y) or 1) / rootScale.y,
-                Z = (tonumber(scale.z) or 1) / rootScale.z,
-            }
+            destGraphics.RelativeScale3D = desiredChildScale
         end)
         if not okScale then
             warnOnce("visual-scale-" .. tostring(targetKey),
                 "Could not set pickup scale for " .. tostring(targetKey) .. ": " .. tostring(errScale))
+        end
+
+        -- Read back whatever the reflection layer exposes. Unavailable
+        -- readback is treated as "unverified" (old UE4SS), not as a mismatch.
+        -- A numeric mismatch triggers a rollback of the whole transform.
+        local actualLocation = Visual.readVector(destGraphics, "RelativeLocation")
+        local actualRotation = Visual.readRotator(destGraphics, "RelativeRotation")
+        local actualChildScale = Visual.readVector(destGraphics, "RelativeScale3D")
+        local actualRootScale = readPickupAnchorScale(actor)
+        local actualWorldScale = Visual.multiplyVector(actualRootScale, actualChildScale)
+        local mismatches = {}
+        if actualLocation ~= nil and not Visual.vectorClose(actualLocation, desiredLocation, 0.002) then
+            mismatches[#mismatches + 1] = "location"
+        end
+        if actualRotation ~= nil and not Visual.rotatorClose(actualRotation, desiredRotation, 0.05) then
+            mismatches[#mismatches + 1] = "rotation"
+        end
+        if actualWorldScale ~= nil and not Visual.vectorClose(actualWorldScale, desiredWorldScale, 0.01) then
+            mismatches[#mismatches + 1] = "world scale"
+        end
+        if #mismatches > 0 then
+            local restored, restoreErr = Visual.restoreTransform(actor, destGraphics, transformBefore)
+            local meshRestored = true
+            local meshErr
+            if previousMeshReadOk then
+                meshRestored, meshErr = pcall(function() destGraphics:SetStaticMesh(previousMesh) end)
+            end
+            local restoreText = restored and "previous transform restored" or
+                ("transform rollback failed: " .. tostring(restoreErr))
+            if not meshRestored then
+                restoreText = restoreText .. "; source mesh rollback failed: " .. tostring(meshErr)
+            end
+            warnOnce("visual-readback-" .. tostring(targetKey),
+                "Pickup transform readback mismatch for " .. tostring(targetKey)
+                .. " (" .. table.concat(mismatches, ", ") .. "); " .. restoreText)
+            return
         end
     end
     -- Apply the target pickup class's material overrides too. Some
@@ -1177,21 +1245,73 @@ local function applyPickupMapping(actor)
     applyPickupItem(actor, target, slot.quantity, slot.preserve, grantPlan, false)
 end
 
+local function currentActiveWorldAddress()
+    local ok, controllers = pcall(FindAllOf, "PlayerController")
+    if not ok or type(controllers) ~= "table" then return nil end
+    local checked = 0
+    for _, controller in ipairs(controllers) do
+        if isValid(controller) then
+            checked = checked + 1
+            if checked > 32 then break end
+            local isLocalOk, isLocal = pcall(function() return controller:IsLocalPlayerController() end)
+            if not isLocalOk or isLocal then
+                local world = nil
+                local pawn = nil
+                pcall(function() pawn = controller.Pawn end)
+                if isValid(pawn) then
+                    pcall(function() world = pawn:GetWorld() end)
+                end
+                if not isValid(world) then
+                    pcall(function() world = controller:GetWorld() end)
+                end
+                if isValid(world) then return objectAddress(world) end
+            end
+        end
+    end
+    return nil
+end
+
+local function actorBelongsToActiveWorld(actor, worldAddress)
+    if not worldAddress or worldAddress == 0 then return false end
+    local world = nil
+    pcall(function() world = actor:GetWorld() end)
+    if isValid(world) and objectAddress(world) == worldAddress then return true end
+    local level = nil
+    pcall(function() level = actor:GetLevel() end)
+    if isValid(level) then
+        local owningWorld = nil
+        pcall(function() owningWorld = level.OwningWorld end)
+        if isValid(owningWorld) and objectAddress(owningWorld) == worldAddress then return true end
+        local levelWorld = nil
+        pcall(function() levelWorld = level:GetWorld() end)
+        if isValid(levelWorld) and objectAddress(levelWorld) == worldAddress then return true end
+    end
+    return false
+end
+
 local function rescanPickups()
-    if not config.RandomizeItems or not currentLayout then return end
+    if not config.RandomizeItems or not currentLayout then return 0 end
     local ok, actors = pcall(FindAllOf, "ItemPickup_Base_C")
     if not ok or type(actors) ~= "table" then
         debug("Pickup rescan returned no actor list (" .. tostring(actors) .. ")")
-        return
+        return 0
     end
-    local count = 0
+    local worldAddress = currentActiveWorldAddress()
+    if not worldAddress then
+        debug("Pickup rescan deferred: no active local player world")
+        return 0
+    end
+    local count, skipped = 0, 0
     for _, actor in ipairs(actors) do
-        if isValid(actor) then
+        if isValid(actor) and actorBelongsToActiveWorld(actor, worldAddress) then
             pcall(applyPickupMapping, actor)
             count = count + 1
+        elseif isValid(actor) then
+            skipped = skipped + 1
         end
     end
-    debug("Pickup rescan inspected " .. count .. " actors")
+    debug("Pickup rescan inspected " .. count .. " active-world actors; skipped " .. skipped)
+    return count
 end
 
 -- ---------------------------------------------------------------------------
@@ -1381,11 +1501,39 @@ local BLUEPRINT_RETRY_LIMIT = 160
 local BLUEPRINT_RETRY_INTERVAL_MS = 250
 
 local function runOnGameThread(fn)
-    if ExecuteInGameThread then
-        pcall(ExecuteInGameThread, fn)
-    else
-        pcall(fn)
+    local okThread, isGameThread = pcall(function() return IsInGameThread() end)
+    if okThread and isGameThread then
+        return pcall(fn)
     end
+    if ExecuteInGameThread then
+        return pcall(ExecuteInGameThread, fn)
+    end
+    return pcall(fn)
+end
+
+-- A map load can still be constructing pickups when ClientRestart fires.
+-- Re-scan a few times on the game thread, filtering to the active player
+-- world. The token cancels timers from an older map/character.
+local PICKUP_RETRY_DELAYS_MS = { 500, 1500, 4000 }
+local pickupRetryToken = 0
+local function schedulePickupRetries()
+    if not ExecuteWithDelay then return end
+    pickupRetryToken = pickupRetryToken + 1
+    local token = pickupRetryToken
+    local function retry(index)
+        if token ~= pickupRetryToken then return end
+        if not config.RandomizeItems or not currentLayout then return end
+        runOnGameThread(function()
+            if token ~= pickupRetryToken then return end
+            rescanPickups()
+            if index < #PICKUP_RETRY_DELAYS_MS then
+                pcall(ExecuteWithDelay, PICKUP_RETRY_DELAYS_MS[index + 1], function()
+                    retry(index + 1)
+                end)
+            end
+        end)
+    end
+    pcall(ExecuteWithDelay, PICKUP_RETRY_DELAYS_MS[1], function() retry(1) end)
 end
 
 local function installBlueprintSpec(spec)
@@ -1638,6 +1786,7 @@ installNativePostHook("/Script/Engine.PlayerController:ClientRestart",
         if currentLayout then
             applyItemAssets(true)
             rescanPickups()
+            schedulePickupRetries()
         else
             applyItemAssets(true)
         end
@@ -1685,7 +1834,10 @@ if config.ConsoleCommands then
             elseif action == "apply" then
                 refreshCharacter(nil, "console", false)
                 applyItemAssets(true)
-                if currentLayout then rescanPickups() end
+                if currentLayout then
+                    rescanPickups()
+                    schedulePickupRetries()
+                end
                 say("Applied current character state: " .. describeState())
                 return true
             elseif action == "verify" then

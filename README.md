@@ -1,6 +1,6 @@
 # QDRandomizer — Queen's Domain 随机 Mod
 
-版本：1.3.7  
+版本：1.3.8  
 数据版本：10  
 运行环境：Queen's Domain（Steam / UE4.27）+ UE4SS 4.0.0 或更新版本。
 
@@ -11,7 +11,7 @@
     `...\QueensDomain\Binaries\Win64\ue4ss\Mods\QDRandomizer`
 3.  保留文件夹内的 `enabled.txt`。
 4.  重启游戏。UE4SS 日志中应出现：
-    `[QDRandomizer] Loaded v1.3.7 (data 10)`。
+    `[QDRandomizer] Loaded v1.3.8 (data 10)`。
 
 如果需要临时关闭：删除或重命名 `enabled.txt` 后重启游戏。已生成的角色布局不会因此被删除；重新启用后仍使用原布局。
 
@@ -90,6 +90,7 @@
 - **子类 override 覆盖**：UE4SS 只钩到定义函数的类；子类 override 后基类钩子不会触发。v1.2.1 为可随机拾取类的 override 补齐钩子：`TreasurePickup_Base`（`ReceiveBeginPlay`/`Activate`/`HideToWaitForActivation`/`Interact`/`Pickup`，涉及 49 个可随机地图槽位）、`Food_Pickup_Base` 与 `Food_Pedestal_Base`（`Restore State From Save Data`、`Interact`、`Pickup`，基座另有 `HideToWaitForActivation`）、`GoldCrab_Pickup`（`HideToWaitForActivation`/`Interact`/`Pickup`）以及初始短剑 `Knight_RustySwordPickup`（`ReceiveBeginPlay`、`Pickup`）。Food 基座交互时会读取自身 `ItemsToGrant` 来决定生成的料理拾取物，所以料理基座的实际发放也会随目标改变。
 - **运行时 Actor 名后缀**：放好的 Actor 在运行时可能带实例后缀，例如地图数据是 `WoodClub_Pickup`、`PandoraBlade_Pickup`、`Knifebelt_Pickup`，实际 Actor 是 `WoodClub_Pickup_4`、`PandoraBlade_Pickup_2`、`Knifebelt_Pickup_2`。v1.2.2 先按完整名字查槽位；查不到时去掉末尾的 `_<数字>` 再查一次。修复了宝箱武器、石头里的潘多拉之刃、初始地图的 Knifebelt、料理基座和多种宝箱/拾取物未套用布局的问题。数据中不存在“带 `_数字` 的名字与去掉后缀的名字同时都是槽位”的冲突，精确匹配优先。
 - **视觉同步（v1.2.6 修正 / v1.2.7 姿态保持）**：`IsValid()` 对 CDO 上的 `PickupGraphics` 组件模板返回 false，v1.2.1 及之前因此跳过视觉同步；v1.2.2 直接写 struct userdata 崩溃。v1.2.3→v1.2.5 仍从 CDO 组件模板读取 `StaticMesh` 属性再传给 `SetStaticMesh`：UE4SS 的 pcall 不报错，但这个模板属性代理并不是可用的网格资产，`SetStaticMesh` 返回 false 并把 `PickupGraphics.StaticMesh` 清成 `None`，所以替换后的模型始终消失。v1.2.6 在构建数据时解析目标 pickup 类/父类组件模板中的真实资源路径：`StaticMesh` 与 `OverrideMaterials`（例如 `/Game/Items/Consumables/Panacea/Panacea_00.Panacea_00`、`.../Herb/HealingHerbs_02_MI.HealingHerbs_02_MI`）；运行时用 `loadObject` 加载真实网格后 `SetStaticMesh`，并通过 `SetMaterial` 应用目标的材质覆盖、清除源物品的旧覆盖。202 个目标有常规 `PickupGraphics` 网格路径；Occult Knife、Bipoum the Raging、Rabios the Witness 三个使用自定义视觉组件的目标没有常规 StaticMesh 路径，会保留源模型作为 fallback。材质资源若加载失败会在日志中给出 WARNING。
+- **v1.3.8 拾取物 Transform 校验/回滚与地图加载重扫**：拾取物 Transform 写入前用 `Scripts/qdr_visual.lua` 保存 B 根组件缩放及 `PickupGraphics` 的 location/rotation/scale 快照；根缩放归一、子组件位置/旋转和最终世界缩放写入后读回校验（向量容差 0.002、缩放 0.01、角度按 360° 绕回后 0.05°）。发现数值不一致时恢复原快照和源 StaticMesh 并记录 warning；读回 API 不可用的旧 UE4SS 环境仅视为未验证，不误回滚。地图加载/ClientRestart 后除立即扫描外，还会在游戏线程延迟 500ms、1500ms、4000ms 再扫 3 次，仅处理当前本地玩家世界的 Actor，跳过其他世界/预加载关卡，并用 token 取消旧地图的定时扫描。
 - **v1.3.6 拾取物 Transform（B 根缩放归一实验）**：地图/木箱随机拾取物先把 B 的 Actor 根组件 `DefaultSceneRoot.RelativeScale3D` 强制设为 `(1,1,1)`（失败再用 `SetActorScale3D(1,1,1)`）；然后以 B 根组件位置/旋转为摆放锚点，目标 A 使用自己的 `PickupGraphics` rest location/rotation/scale。根缩放归一后子组件缩放就是 `A.visual.scale`；A 无缩放数据取 `(1,1,1)`。不再需要读取 B 根实际缩放做除法；地图/木箱旋转不额外加任何偏移，starter 不归一其根缩放并使用目标完整 rest pose。
 - **v1.2.8 投掷物统一池（取代 v1.2.7 的临时特殊规则）**：所有非商店投掷物来源进入同一个 Dagger 随机池：地图直接拾取、宝箱奖励（已包含在地图 Actor 中）、任务奖励（如 Epha Dagger）、敌人掉落（数据中 Dagger 掉落为 0）等；18 个 Dagger 商店库存仍保持原版。生成布局时每个来源槽位按 `quantity` 贡献等量 token：45 个普通地图槽各 1，Knifebelt 贡献原版的 3 个 Throwing Dagger token（不是 1 个），任务槽 1 个，总池 48 单位；洗牌后每个槽位按自己的 quantity 顺序取 token。Knifebelt 的 3 个发放位置可得到任意三个池内投掷物（可重复），所有投掷物的最终获取单位数与原版完全一致：Throwing Dagger 6、Strange Stone Block 1、Epha Dagger 1、Spiked Ball 5 等；Dagger Belt 仍固定 ×1。布局新增 `grants[slotId]` 记录多件发放表（仅 quantity>1 的槽位），`targets[slotId]` 为首个 target 兼主视觉/兼容字段。旧的 v4 布局加载时只重新随机 Dagger 目标并写入 grants；新角色直接使用 v5。
 - **目标 pickup 类元数据**：修正 5 个物品的 `pickupClass` 误指向视觉类或错误拾取类的问题：Pandora Blade、Wave Gun、Epha Sword、Daji the Grasping、Epha Dagger 改用实际发放该物品的拾取 Actor 类（`PandoraBlade_Pickup_C`、`Shotgun_Pickup_C`、`MagicIceSword_Pickup_C`、`OtherWorldSpear_Pickup_C`、`Ice_Dagger_Pickup_C`）。
@@ -144,7 +145,7 @@ return {
 ## 验证记录与已知限制
 
 已经完成的离线/游戏内 API 级验证：
-- 使用 Lua 5.4 测试运行器验证 109 个种子（v1.3.7 / 数据版本 10）：1,197 个普通物品槽位 + starter；普通怪 1,531 槽（地面 1,242、飞行 177、水生 112），精英 35 槽（地面 33、飞行 1、水生 1），眼类 71 槽（7 个 EnemyData，全地面），藤壶 24 槽（Barnacle_Default 18 + Barnacle_Disease 6，全地面），皇家卫士 3 槽，固定 Guardian 12 槽。三档普通池、精英池、眼类池、藤壶池、皇家池按各自 token 集合一一置换；眼类和藤壶不再出现在普通三档池/精英池；旧版→v9 敌人迁移通过校验。其余投掷物、Food、Potion Lizer、Potion Lizer 真实名称、Guardian 固定等计数测试保持通过。
+- 使用 Lua 5.4 测试运行器验证 109 个种子（v1.3.8 / 数据版本 10）：1,197 个普通物品槽位 + starter；普通怪 1,531 槽（地面 1,242、飞行 177、水生 112），精英 35 槽（地面 33、飞行 1、水生 1），眼类 71 槽（7 个 EnemyData，全地面），藤壶 24 槽（Barnacle_Default 18 + Barnacle_Disease 6，全地面），皇家卫士 3 槽，固定 Guardian 12 槽。三档普通池、精英池、眼类池、藤壶池、皇家池按各自 token 集合一一置换；眼类和藤壶不再出现在普通三档池/精英池；旧版→v9 敌人迁移通过校验。其余投掷物、Food、Potion Lizer、Potion Lizer 真实名称、Guardian 固定等计数测试保持通过。
 - 以当前角色 seed 1367823839 的 v1 布局做只读迁移测试：保留原有全部 1,100 个目标，仅新增 113 个 Food 目标（共 1,213 个）；再次迁移无变化。另测从 v3 布局删去 Food 后迁移，非 Food 目标逐一保持不变，且同种子迁移结果一致。
 - 在游戏标题界面运行 UE4SS 探针：确认全部钩子 UFunction 路径存在，蓝图层钩子在启动后重试可以成功安装；确认 `LoadAsset` 必须优先使用完整 `/Package/Object` 路径；确认地图/任务/掉落/商店相关数据结构、CDO 组件模板、`ItemsToGrant` TMap、`NamedSaveData` 读写和商店 Stock 改写 API 可用。
 - 已确认标题界面启动时创建空白存档对象不会立刻写入种子（推荐口径改为：只在用户真正加载/新建槽位时写入）。
@@ -206,6 +207,7 @@ return {
 - v1.3.6 实验：把所有随机地图/木箱拾取物的 B 根组件世界缩放定为1（`DefaultSceneRoot.RelativeScale3D=(1,1,1)`，失败回退 `SetActorScale3D(1,1,1)`）；子组件缩放直接使用 A 的 `visual.scale`。旋转不新增木箱偏移。dataVersion 仍为9，模组版本1.3.6。
 - v1.3.4 曾尝试将地图/木箱随机物品最终世界缩放统一为1，并给木箱来源槽位加 Yaw −90° 修正；v1.3.5 已按反馈全部回滚。
 - v1.3.7 解除 Fossilized Anemone 固定并放回 Accessory 随机池：它的唯一来源槽位 `Q|SecretSkullDoor_NPC_BP|3`（Strange Voices 的 40 个 Strange Silver Etched Skulls 任务奖励）从固定名单转入 `questSlots`；补充 `AnemoneFossil_Pickup_C` 拾取视觉/生命周期元数据。普通物品槽位由 1,196 增至 1,197（加 starter 共 1,198 个随机布局位置），固定源槽位由 733 降至 732。数据版本升至 10；新增 `Layout.migrateAddedItemSlots` 迁移，旧随机布局保留全部已有物品目标，仅给新增槽补发当前池剩余 token（旧布局该槽保持 Anemone）。可随机拾取来源类由 171 增至 172。
+- v1.3.8 运行稳定性改进（dataVersion 仍为10）：新增 `qdr_visual.lua`，对拾取物根缩放/位置/旋转的写入做快照、读回校验和失败回滚（恢复原 Transform 与源 StaticMesh）；地图加载或 ClientRestart 后的拾取物补扫改为只扫描当前活动玩家世界，并在游戏线程延迟 500/1500/4000ms 重试 3 次。另补充 `tests/visual_test.lua` 离线覆盖角度绕回、向量容差与回滚。
 - 早期版本曾额外固定 Mask of Second Sight、Fossilized Anemone 两个能力饰品；v1.3.7 起只保留 Mask of Second Sight 固定，Fossilized Anemone 已回到 Accessory 池。
 
 以上修正均已写入最新 `Scripts/qdr_data.lua` 与 `build_report.txt`，以实现阶段数据为准。
