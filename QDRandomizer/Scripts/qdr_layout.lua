@@ -68,8 +68,10 @@ local function enemyMovement(slot)
     return slot.aquatic and "A" or (slot.flying and "F" or "N")
 end
 
--- Enemy pools in data version 8:
---   regular: cross-map, grouped by rank band (1..3) and movement type
+-- Enemy pools in data version 11:
+--   regular: cross-map, grouped by rank band (1..3) and movement type;
+--            100_GR has its own "starter" group so the first map only
+--            permutes its own ordinary enemies (movement types still split)
 --   elite:   one global pool, still split by movement type so flying/aquatic
 --            enemies never have to spawn in an incompatible slot
 --   eye:     all Looker-family eye enemies (including Rotting Eye from the old

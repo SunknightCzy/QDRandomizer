@@ -1,7 +1,7 @@
 # QDRandomizer — Queen's Domain 随机 Mod
 
-版本：1.3.8  
-数据版本：10  
+版本：1.3.9  
+数据版本：11  
 运行环境：Queen's Domain（Steam / UE4.27）+ UE4SS 4.0.0 或更新版本。
 
 ## 安装
@@ -11,7 +11,7 @@
     `...\QueensDomain\Binaries\Win64\ue4ss\Mods\QDRandomizer`
 3.  保留文件夹内的 `enabled.txt`。
 4.  重启游戏。UE4SS 日志中应出现：
-    `[QDRandomizer] Loaded v1.3.8 (data 10)`。
+    `[QDRandomizer] Loaded v1.3.9 (data 11)`。
 
 如果需要临时关闭：删除或重命名 `enabled.txt` 后重启游戏。已生成的角色布局不会因此被删除；重新启用后仍使用原布局。
 
@@ -72,7 +72,8 @@
 - **v1.3.0 起不再按单张地图限制普通怪池。** 按之前的 1～26 综合强度排名把地图分成三档，每档的地面怪、飞行怪和水生怪分别合成跨地图大池：
   - 第一池（1～9）：`610_Castle_Ext`、`700_SZ_GR`、`790_SG`、`780_SZ_Depths`、`760_Dekanima`、`710_SZ_AQ`、`760_SZ_AUT`、`600_Castle`、`740_SZ_Prison`；
   - 第二池（10～18）：`750_SZ_MAUS2`、`770_SZ_Swamp`、`775_JigekiTemple`、`500_AUT`、`510_AUT_droptunnel`、`720_SZ_LIB`、`130_GR_outerisles`、`400_MAUS_entrance`、`450_MAUS_darkmaze`；
-  - 第三池（19～26）：`420_MAUS_mid`、`320_LIB_basement`、`200_AQ`、`300_LIB`、`125_GR_CubeHall`、`210_AQ_underground`、`100_GR`、`110_GR_dungeon`。
+  - 第三池（19～26）：`420_MAUS_mid`、`320_LIB_basement`、`200_AQ`、`300_LIB`、`125_GR_CubeHall`、`210_AQ_underground`、`110_GR_dungeon`。
+- **新手图独立池（v1.3.9 起）**：第一张新手图 `100_GR` 的 116 个普通怪槽位从第三档移出，单独组成自己的随机池（地面 82、飞行 18、水生 16），只在 `100_GR` 原地图池内置换，仍保留地面/飞行/水生隔离，避免出生区域刷到后期地图强怪。
 - 三个名次组各自内部跨地图随机，组与组不混；并且始终保留**地面 / 飞行 / 水生**隔离：地面槽只从同组地面怪取目标，飞行槽只从同组飞行怪取目标，水生槽只从同组水生怪取目标。鱼人（Fishmaner 等）、FishWifeEvil 是地面，`FlyingManta` 是飞行。
 - 普通怪共有 **1,531 个**可随机槽位（地面 1,242、飞行 177、水生 112）。其中包含 36 个 Potion Lizer（星蜥类，7 个变体，17 张地图）普通地面槽；`140_GR_ShopIsleOnly` 归入第三池。v1.3.2 起，所有非 Boss 眼类（Looker 家族，含两种凝视者和两种森林之眼）移出普通三档池；v1.3.3 起两种藤壶也从普通池移到藤壶专属池。每个池保留原版 EnemyData 的多重集，组内总数量守恒，单张地图的怪物种类和数量不再固定。
 - **唯一精英池**：全地图共一个池，按最终确认名单收 **35 个槽位 / 34 种**（原先 36 槽/35 类中把 `Looker_Rotted_Data` 移入眼类池）；移动类型仍隔离（地面 33、飞行 1、水生 1）。“巨型腐烂蝙蝠”（飞行）和“幽灵腔棘鱼”（水生）各自是所属移动精英池的唯一成员；其余 33 个地面精英互相置换。
@@ -111,7 +112,7 @@
 - **旧角色**：没有上述种子标记，保持原版内容。旧角色加载时不会补写随机标记。
 - 启用 Mod 后新建的角色才有随机布局；在 Mod 关闭时建立的角色没有标记，之后启用也是旧角色。
 - 该判定依赖游戏在“新游戏/载入槽位”时调用 `ForceLoadNewSlot` 以及 `InitSave` / `SetActiveSave` 的时机；标题界面启动时创建的空白存档对象在没有进入正式新游戏前不会写入随机标记。
-- **数据版本 10 / v1.3.7 兼容性**：解除 Fossilized Anemone 固定后，它唯一来源的任务奖励槽 `Q|SecretSkullDoor_NPC_BP|3` 加入 Accessory 池；普通物品槽位 1,196→1,197（加 starter 共 1,198 个随机布局位置），固定源槽位 733→732。旧布局迁移：dataVersion<3 补 113 Food；<5 重建 Dagger 分配并写 `grants`；<9 重建全部敌人目标；<10 用当前卡池 token 扣除现有目标后，把剩余 token 分配给新增槽位（旧角色原有目标不变，新增 Anemone 槽位会得到剩余的 Fossilized Anemone token）。新角色直接按完整 1,197 槽随机。迁移保留全部现有物品 targets、grants 与 starter。极旧 v1 布局仍含已淘汰物品槽位，保持旧版本，不重新生成。
+- **数据版本 11 / v1.3.9 兼容性**：`100_GR` 的 116 个普通怪槽位独立为 starter 池（82 地面 / 18 飞行 / 16 水生），不再和第三档地图混池；普通怪总数仍是 1,531，其他池与物品槽位不变。旧布局迁移：dataVersion<3 补 113 Food；<5 重建 Dagger 分配并写 `grants`；<10 补齐新增的 Item 槽位；**<11 重建全部敌人目标**（含新的 starter 池），保留全部物品 targets、grants 与 starter。新角色直接按数据版本 11 生成。极旧 v1 布局仍含已淘汰物品槽位，保持旧版本，不重新生成。
 
 ## 配置
 
@@ -145,7 +146,7 @@ return {
 ## 验证记录与已知限制
 
 已经完成的离线/游戏内 API 级验证：
-- 使用 Lua 5.4 测试运行器验证 109 个种子（v1.3.8 / 数据版本 10）：1,197 个普通物品槽位 + starter；普通怪 1,531 槽（地面 1,242、飞行 177、水生 112），精英 35 槽（地面 33、飞行 1、水生 1），眼类 71 槽（7 个 EnemyData，全地面），藤壶 24 槽（Barnacle_Default 18 + Barnacle_Disease 6，全地面），皇家卫士 3 槽，固定 Guardian 12 槽。三档普通池、精英池、眼类池、藤壶池、皇家池按各自 token 集合一一置换；眼类和藤壶不再出现在普通三档池/精英池；旧版→v9 敌人迁移通过校验。其余投掷物、Food、Potion Lizer、Potion Lizer 真实名称、Guardian 固定等计数测试保持通过。
+- 使用 Lua 5.4 测试运行器验证 109 个种子（v1.3.9 / 数据版本 11）：1,197 个普通物品槽位 + starter；普通怪 1,531 槽（地面 1,242、飞行 177、水生 112），精英 35 槽（地面 33、飞行 1、水生 1），眼类 71 槽（7 个 EnemyData，全地面），藤壶 24 槽（Barnacle_Default 18 + Barnacle_Disease 6，全地面），皇家卫士 3 槽，固定 Guardian 12 槽。三档普通池、精英池、眼类池、藤壶池、皇家池按各自 token 集合一一置换；眼类和藤壶不再出现在普通三档池/精英池；旧版→v9 敌人迁移通过校验。其余投掷物、Food、Potion Lizer、Potion Lizer 真实名称、Guardian 固定等计数测试保持通过。
 - 以当前角色 seed 1367823839 的 v1 布局做只读迁移测试：保留原有全部 1,100 个目标，仅新增 113 个 Food 目标（共 1,213 个）；再次迁移无变化。另测从 v3 布局删去 Food 后迁移，非 Food 目标逐一保持不变，且同种子迁移结果一致。
 - 在游戏标题界面运行 UE4SS 探针：确认全部钩子 UFunction 路径存在，蓝图层钩子在启动后重试可以成功安装；确认 `LoadAsset` 必须优先使用完整 `/Package/Object` 路径；确认地图/任务/掉落/商店相关数据结构、CDO 组件模板、`ItemsToGrant` TMap、`NamedSaveData` 读写和商店 Stock 改写 API 可用。
 - 已确认标题界面启动时创建空白存档对象不会立刻写入种子（推荐口径改为：只在用户真正加载/新建槽位时写入）。
@@ -208,6 +209,7 @@ return {
 - v1.3.4 曾尝试将地图/木箱随机物品最终世界缩放统一为1，并给木箱来源槽位加 Yaw −90° 修正；v1.3.5 已按反馈全部回滚。
 - v1.3.7 解除 Fossilized Anemone 固定并放回 Accessory 随机池：它的唯一来源槽位 `Q|SecretSkullDoor_NPC_BP|3`（Strange Voices 的 40 个 Strange Silver Etched Skulls 任务奖励）从固定名单转入 `questSlots`；补充 `AnemoneFossil_Pickup_C` 拾取视觉/生命周期元数据。普通物品槽位由 1,196 增至 1,197（加 starter 共 1,198 个随机布局位置），固定源槽位由 733 降至 732。数据版本升至 10；新增 `Layout.migrateAddedItemSlots` 迁移，旧随机布局保留全部已有物品目标，仅给新增槽补发当前池剩余 token（旧布局该槽保持 Anemone）。可随机拾取来源类由 171 增至 172。
 - v1.3.8 运行稳定性改进（dataVersion 仍为10）：新增 `qdr_visual.lua`，对拾取物根缩放/位置/旋转的写入做快照、读回校验和失败回滚（恢复原 Transform 与源 StaticMesh）；地图加载或 ClientRestart 后的拾取物补扫改为只扫描当前活动玩家世界，并在游戏线程延迟 500/1500/4000ms 重试 3 次。另补充 `tests/visual_test.lua` 离线覆盖角度绕回、向量容差与回滚。
+- v1.3.9 新手图独立普通怪池：`100_GR` 的 116 个普通怪槽位从第三档随机池移出，单独组成 `starter` 池（地面82 / 飞行18 / 水生16），只在本图池内置换并继续隔离地面/飞行/水生，以降低出生区域难度。普通怪总数仍为1,531，其他随机池不变。数据版本升至11；dataVersion<11 的旧布局加载时重建全部敌人目标，物品目标/grants/starter保持不变。
 - 早期版本曾额外固定 Mask of Second Sight、Fossilized Anemone 两个能力饰品；v1.3.7 起只保留 Mask of Second Sight 固定，Fossilized Anemone 已回到 Accessory 池。
 
 以上修正均已写入最新 `Scripts/qdr_data.lua` 与 `build_report.txt`，以实现阶段数据为准。
