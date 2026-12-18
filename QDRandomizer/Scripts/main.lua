@@ -418,7 +418,7 @@ local function layoutForSeed(seed, storedVersion)
                         daggerChanged = changed
                     end
                 end
-                if okLayout and oldVersion < 11 then
+                if okLayout and oldVersion < 12 then
                     local ok, changed, migrateErr = pcall(Layout.migrateEnemyPools, data, layout, RNG)
                     if not ok or changed == nil then
                         okLayout = false

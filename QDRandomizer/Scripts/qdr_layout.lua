@@ -68,7 +68,7 @@ local function enemyMovement(slot)
     return slot.aquatic and "A" or (slot.flying and "F" or "N")
 end
 
--- Enemy pools in data version 11:
+-- Enemy pools in data version 12:
 --   regular: cross-map, grouped by rank band (1..3) and movement type;
 --            100_GR has its own "starter" group so the first map only
 --            permutes its own ordinary enemies (movement types still split)
@@ -78,8 +78,8 @@ end
 --            elite pool), one cross-map pool; all current members are ground
 --   barnacle: all ordinary barnacles, one cross-map pool (all ground)
 --   royal:   the three Royal Orbewa Guards permute only among their own slots
--- Bosses and the six Jigeki temple guards are intentionally absent from all
--- three lists and therefore remain vanilla.
+-- Bosses, fixed guards, and spawners activated by boss controllers are
+-- intentionally absent from every randomized pool and therefore remain vanilla.
 local function collectEnemyPools(data)
     local groups = {}
     local function add(key, slot)
@@ -429,8 +429,8 @@ end
 -- Data version 6+ replaces the old per-map enemy pool with three cross-map
 -- rank bands, a global elite pool and a special Royal Orbewa Guard pool.
 -- Rebuild every enemy target from the new data, while leaving all item targets
--- and grants untouched. The six fixed Jigeki temple guards deliberately have
--- no entry in spawnerTargets anymore, so they revert to vanilla.
+-- and grants untouched. Fixed guards and boss-linked add spawners deliberately
+-- have no entry in spawnerTargets anymore, so they revert to vanilla.
 function Layout.migrateEnemyPools(data, layout, RNG)
     if type(layout) ~= "table" or type(layout.spawnerTargets) ~= "table" then
         return nil, "layout spawnerTargets missing"

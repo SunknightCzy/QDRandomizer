@@ -9,12 +9,13 @@ Partially randomized pickup bundles: [{'map': '100_GR', 'actor': 'Knifebelt_Pick
 Fixed shop throwable slots (kept original): 18
 Starter: {'map': '100_GR', 'actor': 'Knight_RustySwordPickup', 'item': 'wep_rustysword', 'pickupClass': '/Game/NPCs/Knight/Knight_Ekonta/Knight_RustySwordPickup.Knight_RustySwordPickup_C'}
 Rusted weapons (7): ['wep_rusted_greataxe', 'wep_rusted_greatsword', 'wep_rusted_hammer', 'wep_rusted_leafblade', 'wep_rusted_morningstar', 'wep_rustyspear', 'wep_rustysword']
-Regular cross-map monster spawners: 1531 (ground 1242, flying 177, aquatic 112)
+Regular cross-map monster spawners: 1523 (ground 1238, flying 173, aquatic 112)
 Elite monster spawners: 35 (ground 33, flying 1, aquatic 1)
 Eye monster spawners: 71 (Looker_Autumn_Default_Data×18, Looker_Default_Data×17, Looker_Dekanima_Data×12, Looker_Rotted_Data×1, Looker_SZ_Data×8, Looker_Sticky_Data×8, Looker_Trap_Data×7)
 Barnacle monster spawners: 24 (Barnacle_Default_Data×18, Barnacle_Disease_Data×6)
 Royal Orbewa Guard slots: 3 (210_AQ_underground|EnemySpawner, 210_AQ_underground|EnemySpawner2, 210_AQ_underground|FishManerSpawner17)
 Fixed Guardian_Fishman_Data slots: 12 (maps: 200_AQ×6, 775_JigekiTemple×6)
+Fixed boss-linked add slots: 8 (500_AUT|LargeRobotAddSpawner1, 500_AUT|LargeRobotAddSpawner2, 500_AUT|LargeRobotAddSpawner3, 780_SZ_Depths|Des_FlyingManta_Blood_Spawner, 780_SZ_Depths|JosamiKnight_Axe_Des_Spawner, 780_SZ_Depths|JosamiKnight_Gun_Des_Spawner, 780_SZ_Depths|JosamiKnight_Spear_Des_Spawner, 780_SZ_Depths|JosamiKnight_mace_Des_Spawner)
 Potion Lizer ordinary slots: 36
 Excluded monster spawners: 35
 Exclusion reason counts: {'Boss EnemyData,name-pattern': 12, 'Boss EnemyData,UseMaxKillCount': 2, 'Boss EnemyData,UseMaxKillCount,name-pattern': 2, 'Boss EnemyData,RequireNamedSaveDataToSpawn,UseMaxKillCount,name-pattern': 1, 'Boss EnemyData': 7, 'UseMaxKillCount': 6, 'name-pattern': 2, 'Boss EnemyData,RequireNamedSaveDataToSpawn,UseMaxKillCount': 2, 'Boss EnemyData,RequireNamedSaveDataToSpawn': 1}
@@ -54,5 +55,14 @@ Excluded spawner classes (32):
   UndeadKnight_Spawner_C
   WhaleKing_SZ_Spawner_C
   WhaleKing_Spawner_C
+Fixed boss-linked add spawners (8):
+  E|500_AUT|LargeRobotAddSpawner1 (boss-add:LargeRobot_Rusted)
+  E|500_AUT|LargeRobotAddSpawner2 (boss-add:LargeRobot_Rusted)
+  E|500_AUT|LargeRobotAddSpawner3 (boss-add:LargeRobot_Rusted)
+  E|780_SZ_Depths|Des_FlyingManta_Blood_Spawner (boss-add:Josami_Des_BloodPool)
+  E|780_SZ_Depths|JosamiKnight_Axe_Des_Spawner (boss-add:Josami_Des_BloodPool)
+  E|780_SZ_Depths|JosamiKnight_Gun_Des_Spawner (boss-add:Josami_Des_BloodPool)
+  E|780_SZ_Depths|JosamiKnight_Spear_Des_Spawner (boss-add:Josami_Des_BloodPool)
+  E|780_SZ_Depths|JosamiKnight_mace_Des_Spawner (boss-add:Josami_Des_BloodPool)
 Fixed bundles: [('100_GR', 'COL_1Ruin_FlyingSword', ['wep_flyingsword', 'upgrade_dashes'])]
 Rusted weapons: ['wep_rusted_greataxe', 'wep_rusted_greatsword', 'wep_rusted_hammer', 'wep_rusted_leafblade', 'wep_rusted_morningstar', 'wep_rustyspear', 'wep_rustysword']

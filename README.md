@@ -1,7 +1,7 @@
 # QDRandomizer — Queen's Domain 随机 Mod
 
-版本：1.3.9  
-数据版本：11  
+版本：1.3.10  
+数据版本：12  
 运行环境：Queen's Domain（Steam / UE4.27）+ UE4SS 4.0.0 或更新版本。
 
 ## 安装
@@ -11,7 +11,7 @@
     `...\QueensDomain\Binaries\Win64\ue4ss\Mods\QDRandomizer`
 3.  保留文件夹内的 `enabled.txt`。
 4.  重启游戏。UE4SS 日志中应出现：
-    `[QDRandomizer] Loaded v1.3.9 (data 11)`。
+    `[QDRandomizer] Loaded v1.3.10 (data 12)`。
 
 如果需要临时关闭：删除或重命名 `enabled.txt` 后重启游戏。已生成的角色布局不会因此被删除；重新启用后仍使用原布局。
 
@@ -75,14 +75,14 @@
   - 第三池（19～26）：`420_MAUS_mid`、`320_LIB_basement`、`200_AQ`、`300_LIB`、`125_GR_CubeHall`、`210_AQ_underground`、`110_GR_dungeon`。
 - **新手图独立池（v1.3.9 起）**：第一张新手图 `100_GR` 的 116 个普通怪槽位从第三档移出，单独组成自己的随机池（地面 82、飞行 18、水生 16），只在 `100_GR` 原地图池内置换，仍保留地面/飞行/水生隔离，避免出生区域刷到后期地图强怪。
 - 三个名次组各自内部跨地图随机，组与组不混；并且始终保留**地面 / 飞行 / 水生**隔离：地面槽只从同组地面怪取目标，飞行槽只从同组飞行怪取目标，水生槽只从同组水生怪取目标。鱼人（Fishmaner 等）、FishWifeEvil 是地面，`FlyingManta` 是飞行。
-- 普通怪共有 **1,531 个**可随机槽位（地面 1,242、飞行 177、水生 112）。其中包含 36 个 Potion Lizer（星蜥类，7 个变体，17 张地图）普通地面槽；`140_GR_ShopIsleOnly` 归入第三池。v1.3.2 起，所有非 Boss 眼类（Looker 家族，含两种凝视者和两种森林之眼）移出普通三档池；v1.3.3 起两种藤壶也从普通池移到藤壶专属池。每个池保留原版 EnemyData 的多重集，组内总数量守恒，单张地图的怪物种类和数量不再固定。
+- 普通怪共有 **1,523 个**可随机槽位（地面 1,238、飞行 173、水生 112）。其中包含 36 个 Potion Lizer（星蜥类，7 个变体，17 张地图）普通地面槽；`140_GR_ShopIsleOnly` 归入第三池。v1.3.2 起，所有非 Boss 眼类（Looker 家族，含两种凝视者和两种森林之眼）移出普通三档池；v1.3.3 起两种藤壶也从普通池移到藤壶专属池；v1.3.10 起下文的 8 个 Boss 关联增援点固定在普通池之外。每个池保留原版 EnemyData 的多重集，组内总数量守恒，单张地图的怪物种类和数量不再固定。
 - **唯一精英池**：全地图共一个池，按最终确认名单收 **35 个槽位 / 34 种**（原先 36 槽/35 类中把 `Looker_Rotted_Data` 移入眼类池）；移动类型仍隔离（地面 33、飞行 1、水生 1）。“巨型腐烂蝙蝠”（飞行）和“幽灵腔棘鱼”（水生）各自是所属移动精英池的唯一成员；其余 33 个地面精英互相置换。
 - **眼类普通池**：跨全地图的独立普通池，共 **71 槽 / 7 个 EnemyData**：`Looker_Default_Data`（森林之眼普通型 17）、`Looker_Trap_Data`（森林之眼陷阱/伪装型 7）、`Looker_Sticky_Data`（墓地之眼 8）、`Looker_Autumn_Default_Data`（猩红凝视者 18）、`Looker_Dekanima_Data`（白银之眼 12）、`Looker_SZ_Data`（神秘凝视者 8）、`Looker_Rotted_Data`（腐烂之眼 1，原精英）。全部是地面怪；`Necronomicon_Eye_Data`（死灵巴罗尔之眼，Boss）不纳入。
 - **藤壶专属池**：跨全地图的独立普通池，共 **24 槽 / 2 个 EnemyData**：`Barnacle_Default_Data`（藤壶怪 18 槽，原 `200_AQ` 5 + `210_AQ_underground` 13）和 `Barnacle_Disease_Data`（幽冥藤壶怪 6 槽，原 `750_SZ_MAUS2`）。两种都是地面怪，池内互相置换，不再出现在三档普通池、精英池或眼类池。
 - **皇家奥贝瓦卫士专用池**：耶波 `Cocker_Boss_00`、厄达 `Fishmaner_Boss_00_Data`、瓦米 `Ribber_Boss_00` 共 3 个槽位，全部位于 `210_AQ_underground` 瀑布房（`EnemySpawner2`、`FishManerSpawner17`、`EnemySpawner`）。这三个槽位之间做一一置换，每场仍各出现一只；它们不进入精英池或普通池。
-- **BOSS/守卫固定**。构建器排除 35 个槽位：27 个 Boss 标志槽、`巨型海奴`（攻略视为 Boss）、仪式之血潜伏者/牛足兽（正式 Boss 战双体）、不参与随机的 `乌吉的复生尸` 1 槽和 `活石半鱼人` 4 槽；此外 `Guardian_Fishman_Data` 的 **全部 12 个槽位**固定（`200_AQ` ×6、`775_JigekiTemple` ×6），不再参与任何池。
+- **BOSS/守卫与 Boss 关联增援固定**。构建器排除 35 个槽位：27 个 Boss 标志槽、`巨型海奴`（攻略视为 Boss）、仪式之血潜伏者/牛足兽（正式 Boss 战双体）、不参与随机的 `乌吉的复生尸` 1 槽和 `活石半鱼人` 4 槽；此外 `Guardian_Fishman_Data` 的 **全部 12 个槽位**固定（`200_AQ` ×6、`775_JigekiTemple` ×6），不再参与任何池。`fixedBossAddSpawners` 另有 **8 个**：古代断帚者的 `500_AUT` `LargeRobotAddSpawner1/2/3`（古代神盾之翼），以及血天使姐妹团的 `780_SZ_Depths` 四名血天使骑士刷怪器（`JosamiKnight_Axe_Des_Spawner`、`JosamiKnight_Gun_Des_Spawner`、`JosamiKnight_mace_Des_Spawner`、`JosamiKnight_Spear_Des_Spawner`）和 `Des_FlyingManta_Blood_Spawner`（仪式之血彩鳐）。这些槽位由 Boss 控制器激活并登记，不参与普通、精英、眼类、藤壶或皇家池，保持原版怪物类与死亡结算。
 - 精英池范围按数据版本 7 的最终确认名单：原先内部名带 Miniboss 但确认为 Boss 的（钻探机X型、断帚者专业版、奥贝达公爵、乌巴尔女公爵、骷髅刽子手、仪式之血潜伏者、仪式之血牛足兽）不进池；`乌吉的复生尸`、`活石半鱼人`也不进池；`巨型海奴`按 Boss 处理；`堕落的焦黑血肉`留在普通池。原先被排除的非 Boss 精英中最终进池 28 类/28 槽，加上原先普通池移入的 7 类/8 槽，共 35 类/36 槽。
-- 已使用**地图实例上的 EnemyData 覆盖**；脚本按 `data/map_actors3.tsv` 逐实例解析。除原始 1,610 个常规可随机槽位外，最终额外纳入 28 个原先被排除的精英槽、2 个通用 `EnemySpawner_C` 皇家卫士槽（耶波、瓦米）和 36 个 Potion Lizer 子怪槽；12 个 `Guardian_Fishman_Data` 槽从可随机目标中移除并保持原版。
+- 已使用**地图实例上的 EnemyData 覆盖**；脚本按 `data/map_actors3.tsv` 逐实例解析。除原始 1,610 个常规可随机槽位外，最终额外纳入 28 个原先被排除的精英槽、2 个通用 `EnemySpawner_C` 皇家卫士槽（耶波、瓦米）和 36 个 Potion Lizer 子怪槽；12 个 `Guardian_Fishman_Data` 槽从可随机目标中移除并保持原版，v1.3.10 再移除 8 个 Boss 关联增援点。
 - 地图中固定的非刷怪器动物/环境生物（Rat、Lizard、Crab、Crow 等）仍不随机。
 
 ### 4. 各来源的修改方式
@@ -106,13 +106,13 @@
   - `QDRandomizerSeed`（32 位正整数）
   - `QDRandomizerDataVersion`
 - 同时把完整布局写入 `state/char_<seed>.lua`。
-  - 布局包含 1,197 个普通物品槽位、单独的 `starterItem`、以及 **1,664 个**可随机刷怪槽位目标：普通怪 1,531、精英 35、眼类 71、藤壶 24、皇家卫士 3。12 个固定的 `Guardian_Fishman_Data` 槽位（`200_AQ` ×6、`775_JigekiTemple` ×6）不在布局中，按原版生成。
+  - 布局包含 1,197 个普通物品槽位、单独的 `starterItem`、以及 **1,656 个**可随机刷怪槽位目标：普通怪 1,523、精英 35、眼类 71、藤壶 24、皇家卫士 3。12 个固定的 `Guardian_Fishman_Data` 槽位（`200_AQ` ×6、`775_JigekiTemple` ×6）和 8 个固定的 Boss 关联增援槽位不在布局中，按原版生成。
   - 如果布局文件丢失但数据版本一致，会由种子确定性重建，不会重新随机。
 - 休息、传送、读档、重启都不重新抽取布局。
 - **旧角色**：没有上述种子标记，保持原版内容。旧角色加载时不会补写随机标记。
 - 启用 Mod 后新建的角色才有随机布局；在 Mod 关闭时建立的角色没有标记，之后启用也是旧角色。
 - 该判定依赖游戏在“新游戏/载入槽位”时调用 `ForceLoadNewSlot` 以及 `InitSave` / `SetActiveSave` 的时机；标题界面启动时创建的空白存档对象在没有进入正式新游戏前不会写入随机标记。
-- **数据版本 11 / v1.3.9 兼容性**：`100_GR` 的 116 个普通怪槽位独立为 starter 池（82 地面 / 18 飞行 / 16 水生），不再和第三档地图混池；普通怪总数仍是 1,531，其他池与物品槽位不变。旧布局迁移：dataVersion<3 补 113 Food；<5 重建 Dagger 分配并写 `grants`；<10 补齐新增的 Item 槽位；**<11 重建全部敌人目标**（含新的 starter 池），保留全部物品 targets、grants 与 starter。新角色直接按数据版本 11 生成。极旧 v1 布局仍含已淘汰物品槽位，保持旧版本，不重新生成。
+- **数据版本 12 / v1.3.10 兼容性**：继续保留 `100_GR` 的 starter 池，并把古代断帚者与血天使姐妹团的 8 个 Boss 关联增援点移出随机池；普通怪由 1,531 降至 1,523，其他池、物品槽位和物品目标不变。旧布局迁移：dataVersion<3 补 113 Food；<5 重建 Dagger 分配并写 `grants`；<10 补齐新增的 Item 槽位；**<12 重建全部敌人目标**（同时包含 starter 池和本次 Boss 增援修复），保留全部物品 targets、grants 与 starter。新角色直接按数据版本 12 生成。极旧 v1 布局仍含已淘汰物品槽位，保持旧版本，不重新生成。
 
 ## 配置
 
@@ -146,7 +146,7 @@ return {
 ## 验证记录与已知限制
 
 已经完成的离线/游戏内 API 级验证：
-- 使用 Lua 5.4 测试运行器验证 109 个种子（v1.3.9 / 数据版本 11）：1,197 个普通物品槽位 + starter；普通怪 1,531 槽（地面 1,242、飞行 177、水生 112），精英 35 槽（地面 33、飞行 1、水生 1），眼类 71 槽（7 个 EnemyData，全地面），藤壶 24 槽（Barnacle_Default 18 + Barnacle_Disease 6，全地面），皇家卫士 3 槽，固定 Guardian 12 槽。三档普通池、精英池、眼类池、藤壶池、皇家池按各自 token 集合一一置换；眼类和藤壶不再出现在普通三档池/精英池；旧版→v9 敌人迁移通过校验。其余投掷物、Food、Potion Lizer、Potion Lizer 真实名称、Guardian 固定等计数测试保持通过。
+- 使用 Lua 5.4 测试运行器验证 109 个种子（v1.3.10 / 数据版本 12）：1,197 个普通物品槽位 + starter；普通怪 1,523 槽（地面 1,238、飞行 173、水生 112），精英 35 槽（地面 33、飞行 1、水生 1），眼类 71 槽（7 个 EnemyData，全地面），藤壶 24 槽（Barnacle_Default 18 + Barnacle_Disease 6，全地面），皇家卫士 3 槽，固定 Guardian 12 槽，固定 Boss 关联增援 8 槽。三档普通池、精英池、眼类池、藤壶池、皇家池按各自 token 集合一一置换；眼类和藤壶不再出现在普通三档池/精英池；旧版→v9、v10、v11 敌人迁移通过校验。其余投掷物、Food、Potion Lizer、Potion Lizer 真实名称、Guardian 固定等计数测试保持通过。
 - 以当前角色 seed 1367823839 的 v1 布局做只读迁移测试：保留原有全部 1,100 个目标，仅新增 113 个 Food 目标（共 1,213 个）；再次迁移无变化。另测从 v3 布局删去 Food 后迁移，非 Food 目标逐一保持不变，且同种子迁移结果一致。
 - 在游戏标题界面运行 UE4SS 探针：确认全部钩子 UFunction 路径存在，蓝图层钩子在启动后重试可以成功安装；确认 `LoadAsset` 必须优先使用完整 `/Package/Object` 路径；确认地图/任务/掉落/商店相关数据结构、CDO 组件模板、`ItemsToGrant` TMap、`NamedSaveData` 读写和商店 Stock 改写 API 可用。
 - 已确认标题界面启动时创建空白存档对象不会立刻写入种子（推荐口径改为：只在用户真正加载/新建槽位时写入）。
@@ -174,7 +174,7 @@ return {
 已知限制：
 - Food 基座的 `Food_Pedestal_SM`、盖子、粒子等基座专属组件不会被复制；映射同步 `ItemsToGrant`、拾取配置与通用 `PickupGraphics`，并保持基座原有外形与吃食物动画。个别基座/动画中的料理外观可能仍像原料理，但实际发放的目标料理已按布局改变。
 - 地图地面/宝箱拾取物的可见模型采用目标拾取类组件模板继承链上的真实 `StaticMesh` 资源路径（202 个目标）与同链上的 `OverrideMaterials` 材质资源路径；v1.3.0 替换时 `RelativeLocation`/`RelativeRotation` 保留原摆放物 B，`RelativeScale3D` 使用目标物 A 的缩放，A 无缩放则 `(1,1,1)`。仅 starter 的 Knight 拾取物使用目标武器自身的完整 rest transform（数值仍保存在 `qdr_data.lua` 的 `visual` 中）。Occult Knife、Bipoum the Raging、Rabios the Witness 三个使用自定义视觉组件的目标没有常规 PickupGraphics StaticMesh 路径，保持源模型作为 fallback。额外自定义组件/特效不会复制；物品 DataAsset 的 `Pickup3DConfig` 只用于屏幕上的拾取动画，不能用于世界里的模型摆放。
-- v1.3.0 的精英名单、BOSS 排除、三个皇家卫士槽和 775 固定守卫按已确认的 2026-12-15 数据清单硬编码在构建脚本里；游戏更新增加新怪时需同步更新名单。
+- v1.3.0 的精英名单、BOSS 排除、三个皇家卫士槽和 775 固定守卫，以及 v1.3.10 的 8 个 Boss 关联增援点，均按已确认的数据清单硬编码在构建脚本里；游戏更新增加新怪或新召唤点时需同步更新名单。
 - 怪物随机仍保留地面 / 飞行 / 水生隔离。精英池也隔离：当前飞行精英只有“巨型腐烂蝙蝠”，水生精英只有“幽灵腔棘鱼”，因此这两个特殊移动池内各自只有 1 个成员，置换后仍留在原槽；其余 34 个地面精英才互相置换。若以后要放宽精英池的移动隔离，需要另行确认。
 - 敌人掉落/商店映射依赖在角色载入与地图切换后重应用；如果未来游戏在运行中重新加载这些数据资产，需在下一张地图或重新载入角色后才会恢复最新映射。正常流程下在进入地图时已应用。
 - 本 Mod 不提供“重抽”命令，避免破坏已冻结布局。
@@ -210,6 +210,7 @@ return {
 - v1.3.7 解除 Fossilized Anemone 固定并放回 Accessory 随机池：它的唯一来源槽位 `Q|SecretSkullDoor_NPC_BP|3`（Strange Voices 的 40 个 Strange Silver Etched Skulls 任务奖励）从固定名单转入 `questSlots`；补充 `AnemoneFossil_Pickup_C` 拾取视觉/生命周期元数据。普通物品槽位由 1,196 增至 1,197（加 starter 共 1,198 个随机布局位置），固定源槽位由 733 降至 732。数据版本升至 10；新增 `Layout.migrateAddedItemSlots` 迁移，旧随机布局保留全部已有物品目标，仅给新增槽补发当前池剩余 token（旧布局该槽保持 Anemone）。可随机拾取来源类由 171 增至 172。
 - v1.3.8 运行稳定性改进（dataVersion 仍为10）：新增 `qdr_visual.lua`，对拾取物根缩放/位置/旋转的写入做快照、读回校验和失败回滚（恢复原 Transform 与源 StaticMesh）；地图加载或 ClientRestart 后的拾取物补扫改为只扫描当前活动玩家世界，并在游戏线程延迟 500/1500/4000ms 重试 3 次。另补充 `tests/visual_test.lua` 离线覆盖角度绕回、向量容差与回滚。
 - v1.3.9 新手图独立普通怪池：`100_GR` 的 116 个普通怪槽位从第三档随机池移出，单独组成 `starter` 池（地面82 / 飞行18 / 水生16），只在本图池内置换并继续隔离地面/飞行/水生，以降低出生区域难度。普通怪总数仍为1,531，其他随机池不变。数据版本升至11；dataVersion<11 的旧布局加载时重建全部敌人目标，物品目标/grants/starter保持不变。
+- v1.3.10 固定 Boss 关联增援刷怪器：古代断帚者的 `LargeRobotAddSpawner1/2/3` 与血天使姐妹团的四名血天使骑士刷怪器、`Des_FlyingManta_Blood_Spawner` 共 8 槽不再随机，修复 Boss 召唤物死亡后不计入 Boss 血条/战点的问题。普通怪由 1,531 降至 1,523（地面 1,238、飞行 173、水生 112），总可随机刷怪目标由 1,664 降至 1,656；其他池与物品槽位不变。数据版本升至 12；dataVersion<12 的旧布局加载时重建全部敌人目标，物品目标/grants/starter 保持不变。
 - 早期版本曾额外固定 Mask of Second Sight、Fossilized Anemone 两个能力饰品；v1.3.7 起只保留 Mask of Second Sight 固定，Fossilized Anemone 已回到 Accessory 池。
 
 以上修正均已写入最新 `Scripts/qdr_data.lua` 与 `build_report.txt`，以实现阶段数据为准。
