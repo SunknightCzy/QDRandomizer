@@ -1,6 +1,6 @@
 # QDRandomizer — Queen's Domain 随机 Mod
 
-版本：1.3.13  
+版本：1.3.14  
 数据版本：12  
 运行环境：Queen's Domain（Steam / UE4.27）+ UE4SS 4.0.0 或更新版本。
 
@@ -11,7 +11,7 @@
     `...\QueensDomain\Binaries\Win64\ue4ss\Mods\QDRandomizer`
 3.  保留文件夹内的 `enabled.txt`。
 4.  重启游戏。UE4SS 日志中应出现：
-    `[QDRandomizer] Loaded v1.3.13 (data 12)`。
+    `[QDRandomizer] Loaded v1.3.14 (data 12)`。
 
 如果需要临时关闭：删除或重命名 `enabled.txt` 后重启游戏。已生成的角色布局不会因此被删除；重新启用后仍使用原布局。
 
@@ -68,6 +68,7 @@
 - **v1.3.11 修复初始武器重复出现**：原版 `Knight_RustySwordPickup_C` 只在自己背包已有原版 `RustySword_Item` 或进化版 `RustedSwordEvolved_Item` 时自毁；Mod 把奖励换成其他初始武器后，原版检查一直失败，回营地重新加载地图时会再触发一次拾取（例如拿到锈蚀长柄锤后打完第一个 Boss 回营地，地上又出现一把）。现在也会查询背包是否已有抽中的初始武器或其 `_evo` 进化形态；已有则移除重生的重复拾取物，首次领取不受影响。只改 `main.lua`，数据版本仍为 12，旧角色与旧布局无需迁移。
 - **v1.3.12 修复领取时卡死**：v1.3.11 把“已拥有就销毁 Actor”同时挂在了 `Pickup` 回调上；真正的领取流程完成后该回调会看到背包已有武器，从而在动画仍锁定玩家输入时销毁拾取 Actor，导致无法行动。v1.3.12 只在 `ReceiveBeginPlay`（重新进营地生成重复拾取物、尚未进入领取动画时）做重复检查并移除；`Pickup` 钩子恢复为只重映射、不销毁 Actor。
 - **v1.3.13 修复领取后再次出现的初始武器模型**：领取成功后游戏还会调用 `Pickup` / `HideToWaitForActivation` / 状态刷新等后置回调；这些回调原先仍会把随机初始武器的配置、位置、网格和材质重新写回已经领取的 `Knight_RustySwordPickup_C`，导致营地重置时原地又显示一把。现在抽中的初始武器已拥有时，这些领取后的回调直接跳过重映射，让原版隐藏/停用流程正常完成；只在 `ReceiveBeginPlay` 和领取前的重扫中应用映射。
+- **v1.3.14 补齐 `QuestStateInterface` 钩子**：`Knight_RustySwordPickup_C` 还实现了 `SetQuestStateActive` / `SetQuestStateInactive`，进度/营地恢复会直接调用它们，不经过 `ReceiveBeginPlay`，也不会重新扫到拾取物。因此 v1.3.13 的日志里领取后没有任何 `Starter pickup` 重映射或重复 Actor 清理记录，但武器模型仍会再次显示。v1.3.14 为这两个函数注册后置钩子：已拥有随机初始武器时，在原版回调之后再次隐藏 Actor 并关闭碰撞；不销毁 Actor，避免影响领取动画。
 - Shop 版锈蚀武器变体、进化形态（如 Soul Bound Endu、Jigeki's Serpent Thrust）是不同物品定义，不纳入初始池。
 
 ### 3. 敌人随机
@@ -217,6 +218,7 @@ return {
 - v1.3.11 修复随机初始武器在营地反复出现：v1.3.0 起 `Knight_RustySwordPickup_C` 的奖励会被换成抽中的初始武器，但原版蓝图的防重复逻辑只检查 `RustySword_Item` / `RustedSwordEvolved_Item`。如果抽到的是其他武器（如 `wep_rusted_hammer`），玩家拿到后原版检查仍认为“没有初始剑”，每次重新进入营地都会再次触发拾取动画，地上就多出一把。v1.3.11 在初始拾取物的 `ReceiveBeginPlay` / `Pickup` 后置钩子中查询原版存档工具的背包数量，检查抽中的武器及其 `_evo` 进化形态；已拥有时销毁这次重生的重复 Actor，未拥有时照常映射和领取。原版短剑仍交给原版自带检查；新增 `GrantItemsAndActivate` 钩子记录领取标记，作为查询接口不可用时的兜底。只改 `main.lua` 和版本号，数据版本仍为 **12**，无需重随机或迁移。
 - v1.3.12 修复 v1.3.11 的领取卡死：v1.3.11 的 `Pickup` 后置钩子也会在“已拥有初始武器”时销毁 Actor。实际领取时 `GrantItemsAndActivate` 先写入背包并设置标记，随后 `Pickup` 回调检测到已拥有，直接把仍处于拾取动画、持有输入锁的 Actor 销毁，导致玩家无法行动。v1.3.12 只在 `ReceiveBeginPlay` 检查并移除重新生成的重复拾取物；`Pickup` 钩子保持单纯重映射，不销毁正在完成领取流程的 Actor。只改 `main.lua` 和版本号，数据版本仍为 **12**，无需重新随机或迁移。
 - v1.3.13 修复 v1.3.12 领取后仍出现第二把初始武器：日志显示 v1.3.12 领取时 `Starter claimed marker saved` 后仍有两次 `Starter pickup -> wep_rusted_greataxe`，但返回营地时没有新的 `Starter pickup` 日志，说明重复外观来自同一个已领取 Actor 的领取后回调被我们反复重映射，而不是重新领取。v1.3.13 让 `remapPickupCallback` 在检测到随机初始武器已拥有时直接跳过重映射（仅记录 `post-grant remap skipped` 调试日志），不再写配置、网格、材质或 Transform，原版隐藏/停用 Actor 的流程得以正常结束；首次领取前的映射、`ReceiveBeginPlay` 重复 Actor 清理和 `GrantItemsAndActivate` 领取标记均保留。只改 `main.lua` 和版本号，数据版本仍为 **12**，无需重随机或迁移。
+- v1.3.14 修复 v1.3.13 仍未消除的营地重复初始武器：v1.3.13 日志确认领取后两次 `post-grant remap skipped`，但之后没有新的 `Starter pickup` / `ReceiveBeginPlay` 记录，说明模型由 `Knight_RustySwordPickup_C` 自己的 `QuestStateInterface` 回调重新显示，而我们此前没有挂这两个钩子。v1.3.14 注册 `SetQuestStateActive` / `SetQuestStateInactive` 后置钩子；检测到已拥有抽中的初始武器时不重映射，并在原版回调返回后 `SetActorHiddenInGame(true)`、`SetActorEnableCollision(false)`，仅隐藏不销毁 Actor。日志新增 `post-grant remap skipped and kept hidden`。数据版本仍为 **12**，无需重随机或迁移。
 - 早期版本曾额外固定 Mask of Second Sight、Fossilized Anemone 两个能力饰品；v1.3.7 起只保留 Mask of Second Sight 固定，Fossilized Anemone 已回到 Accessory 池。
 
 以上修正均已写入最新 `Scripts/qdr_data.lua` 与 `build_report.txt`，以实现阶段数据为准。

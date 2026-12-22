@@ -1760,7 +1760,18 @@ local function remapPickupCallback(self)
         if target and target ~= data.starter.item
             and objectShortName(classOf(actor)) == starterClassShort
             and starterAlreadyOwned(actor, target) then
-            debug("Starter pickup post-grant remap skipped (already owned " .. tostring(target) .. ")")
+            -- The quest-state interface on Knight_RustySwordPickup can make
+            -- the same actor visible again after a boss/progress event. Hide
+            -- it again after that native callback (never destroy during the
+            -- pickup animation, which owns player input).
+            local hideOk, hideErr = pcall(function() actor:SetActorHiddenInGame(true) end)
+            pcall(function() actor:SetActorEnableCollision(false) end)
+            if hideOk then
+                debug("Starter pickup post-grant remap skipped and kept hidden (already owned "
+                    .. tostring(target) .. ")")
+            else
+                warnOnce("starter-hide-duplicate", "Could not hide already-owned starter pickup: " .. tostring(hideErr))
+            end
             return
         end
     end
@@ -1866,6 +1877,14 @@ installBlueprintHook("/Game/NPCs/Knight/Knight_Ekonta/Knight_RustySwordPickup.Kn
     starterPickupCallback, "pickup-starter")
 installBlueprintHook("/Game/NPCs/Knight/Knight_Ekonta/Knight_RustySwordPickup.Knight_RustySwordPickup_C", "Pickup",
     remapPickupCallback, "pickup-starter-pickup")
+-- Knight_RustySwordPickup implements QuestStateInterface. Camp/progress
+-- restoration calls these directly, without ReceiveBeginPlay or rescanning
+-- pickups. Without these hooks the already-collected starter can be re-shown
+-- after the first boss while still reporting that it is owned.
+installBlueprintHook("/Game/NPCs/Knight/Knight_Ekonta/Knight_RustySwordPickup.Knight_RustySwordPickup_C", "SetQuestStateActive",
+    remapPickupCallback, "pickup-starter-quest-active")
+installBlueprintHook("/Game/NPCs/Knight/Knight_Ekonta/Knight_RustySwordPickup.Knight_RustySwordPickup_C", "SetQuestStateInactive",
+    remapPickupCallback, "pickup-starter-quest-inactive")
 installBlueprintHook("/Game/Blueprints/ItemPickup_Base.ItemPickup_Base_C", "GrantItemsAndActivate",
     starterGrantedCallback, "pickup-starter-granted")
 
