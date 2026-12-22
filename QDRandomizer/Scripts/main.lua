@@ -1812,11 +1812,17 @@ installBlueprintHook("/Game/Items/Treasure/GoldCrab/GoldCrab_Pickup.GoldCrab_Pic
     remapPickupCallback, "pickup-goldcrab-pickup")
 
 -- The starter sword pickup overrides ReceiveBeginPlay and Pickup. Its original
--- ReceiveBeginPlay starts another pickup animation whenever the player has
+-- ReceiveBeginPlay prepares another ground pickup whenever the player has
 -- neither the vanilla RustySword nor RustedSwordEvolved. For a randomized
 -- starter, this check is now satisfied by owning the chosen starter (or its
--- evolved form): remove a respawned duplicate before remapping it. The first
--- pickup still works normally because inventory does not contain it yet.
+-- evolved form): remove that respawned duplicate before remapping it. The
+-- first spawn still works normally because inventory does not contain it yet.
+--
+-- IMPORTANT: only guard ReceiveBeginPlay here. Pickup also runs AFTER the
+-- actual acquisition has added the item and while the game's pickup animation
+-- owns player input; destroying the actor from that callback leaves input
+-- permanently locked (observed in v1.3.11). The Pickup hook must stay a plain
+-- remap-only callback.
 local function starterPickupCallback(self)
     local actor = pget(self)
     if not config.RandomizeItems or not currentLayout then return end
@@ -1843,7 +1849,7 @@ end
 installBlueprintHook("/Game/NPCs/Knight/Knight_Ekonta/Knight_RustySwordPickup.Knight_RustySwordPickup_C", "ReceiveBeginPlay",
     starterPickupCallback, "pickup-starter")
 installBlueprintHook("/Game/NPCs/Knight/Knight_Ekonta/Knight_RustySwordPickup.Knight_RustySwordPickup_C", "Pickup",
-    starterPickupCallback, "pickup-starter-pickup")
+    remapPickupCallback, "pickup-starter-pickup")
 installBlueprintHook("/Game/Blueprints/ItemPickup_Base.ItemPickup_Base_C", "GrantItemsAndActivate",
     starterGrantedCallback, "pickup-starter-granted")
 
