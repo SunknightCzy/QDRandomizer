@@ -192,36 +192,70 @@ local function normalizeMonsterRandomMode(options)
     return 1
 end
 
-local function collectFullRandomPool(data)
-    local seen, species = {}, {}
+local FULL_RANDOM_CLASSES = { "ground", "flying", "aquatic", "eye", "barnacle" }
+
+-- Isolation classes for the full-random modes. Ordinary and elite slots of
+-- the same movement type share one class; eyes and barnacles remain separate
+-- classes of their own. Royal Orbewa Guards are deliberately excluded from
+-- full-random mode and stay at their original vanilla slots.
+local function fullRandomClassForSlot(listName, slot)
+    if listName == "royalGuardSpawners" then return nil end
+    if listName == "eyeSpawners" then return "eye" end
+    if listName == "barnacleSpawners" then return "barnacle" end
+    if slot.flying then return "flying" end
+    if slot.aquatic then return "aquatic" end
+    return "ground"
+end
+
+local function collectFullRandomPools(data)
+    local seen, speciesByClass = {}, {}
+    for _, class in ipairs(FULL_RANDOM_CLASSES) do
+        seen[class] = {}
+        speciesByClass[class] = {}
+    end
     for _, listName in ipairs(ENEMY_SLOT_LISTS) do
         for _, slot in ipairs(data[listName] or {}) do
-            if not seen[slot.enemyData] then
-                seen[slot.enemyData] = true
-                species[#species + 1] = slot.enemyData
+            local class = fullRandomClassForSlot(listName, slot)
+            if class and not seen[class][slot.enemyData] then
+                seen[class][slot.enemyData] = true
+                speciesByClass[class][#speciesByClass[class] + 1] = slot.enemyData
             end
         end
     end
-    table.sort(species)
-    return species
+    for _, class in ipairs(FULL_RANDOM_CLASSES) do table.sort(speciesByClass[class]) end
+    return speciesByClass
 end
 
--- MonsterRandomMode 2/3: uniform independent draws WITH replacement from the
--- unique non-boss species found in the five normal randomizable pools. Every
--- existing randomizable spawner slot draws once; boss-only guards/adds, the
--- boss actors themselves and test/non-spawning EnemyData are not in the pool.
+-- MonsterRandomMode 2/3: each eligible randomizable slot draws independently
+-- WITH replacement from the unique species of its own isolation class.
+--   ground   = ordinary ground + elite ground species      (117 species)
+--   flying   = ordinary flying + elite flying species      ( 13 species)
+--   aquatic  = ordinary aquatic + elite aquatic species    (  6 species)
+--   eye      = all Looker-family eye species               (  7 species)
+--   barnacle = barnacle species                            (  2 species)
+-- Royal guards are excluded and remain vanilla. Boss-only guards/adds and
+-- test/non-spawning EnemyData are not present in any randomizable pool.
 local function assignFullRandomEnemies(data, layout, rng)
-    local species = collectFullRandomPool(data)
-    if #species == 0 then error("full-random enemy species pool is empty", 2) end
+    local speciesByClass = collectFullRandomPools(data)
     local slots = {}
     for _, listName in ipairs(ENEMY_SLOT_LISTS) do
-        for _, slot in ipairs(data[listName] or {}) do slots[#slots + 1] = slot end
+        for _, slot in ipairs(data[listName] or {}) do slots[#slots + 1] = { listName = listName, slot = slot } end
     end
-    table.sort(slots, function(a, b) return tostring(a.id) < tostring(b.id) end)
-    for _, slot in ipairs(slots) do
-        layout.spawnerTargets[slot.id] = species[rng:int(#species)]
+    table.sort(slots, function(a, b) return tostring(a.slot.id) < tostring(b.slot.id) end)
+    local drawn, keptRoyal = 0, 0
+    for _, entry in ipairs(slots) do
+        local class = fullRandomClassForSlot(entry.listName, entry.slot)
+        if class then
+            local species = speciesByClass[class]
+            if #species == 0 then error("full-random species pool is empty for class " .. class, 2) end
+            layout.spawnerTargets[entry.slot.id] = species[rng:int(#species)]
+            drawn = drawn + 1
+        else
+            layout.spawnerTargets[entry.slot.id] = entry.slot.enemyData
+            keptRoyal = keptRoyal + 1
+        end
     end
-    return #slots, #species
+    return drawn, keptRoyal
 end
 
 function Layout.generate(data, seed, RNG, options)
@@ -692,19 +726,31 @@ function Layout.validate(data, layout)
     end
     local assigned = {}
     if mode >= 2 then
-        -- Full-random modes draw with replacement from the unique non-boss
-        -- species pool, so duplicates are valid but every target must belong
-        -- to that pool and every original randomizable slot must be present.
+        -- Full-random modes draw with replacement inside each isolation class.
+        -- Duplicates are valid; eyes stay eyes, barnacles stay barnacles,
+        -- movement type stays compatible, and excluded royal guards stay at
+        -- their original vanilla enemy type.
+        local pools = collectFullRandomPools(data)
         local allowed = {}
-        for _, species in ipairs(collectFullRandomPool(data)) do allowed[species] = true end
+        for _, class in ipairs(FULL_RANDOM_CLASSES) do
+            allowed[class] = {}
+            for _, species in ipairs(pools[class]) do allowed[class][species] = true end
+        end
         for _, listName in ipairs(ENEMY_SLOT_LISTS) do
             for _, slot in ipairs(data[listName] or {}) do
                 local target = layout.spawnerTargets[slot.id]
                 if not target then
                     return nil, "full-random layout is missing spawner slot " .. tostring(slot.id)
                 end
-                if not allowed[target] then
-                    return nil, "full-random target is not a non-boss species: " .. tostring(target)
+                local class = fullRandomClassForSlot(listName, slot)
+                if class then
+                    if not allowed[class][target] then
+                        return nil, "full-random target does not belong to isolation class " .. class
+                            .. ": " .. tostring(target)
+                    end
+                elseif target ~= slot.enemyData then
+                    return nil, "royal guard is excluded from full-random mode and must stay vanilla: "
+                        .. tostring(slot.id)
                 end
                 assigned[slot.id] = true
             end

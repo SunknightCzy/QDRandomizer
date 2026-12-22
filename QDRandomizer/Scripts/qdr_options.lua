@@ -377,6 +377,7 @@ function M.start(ctx)
                 }
             end
             columns[#columns + 1] = {
+                id = "column" .. tostring(colIndex),
                 class = "VerticalBox",
                 children = cells,
                 slot = function(slot)
@@ -399,6 +400,7 @@ function M.start(ctx)
             slot = function(slot) ui:layout(slot, { padding = { Left = 0, Top = 4, Right = 0, Bottom = 4 } }) end,
         }
         rows[#rows + 1] = {
+            id = "poolNote",
             create = function(owner) return ui:text(owner, "body", strings.poolNote) end,
             slot = function(slot) ui:layout(slot, { padding = { Left = 14, Top = 0, Right = 8, Bottom = 8 } }) end,
         }
@@ -448,6 +450,20 @@ function M.start(ctx)
             })
         end))
 
+        local function refreshColumnVisibility()
+            -- In full-random modes the two zone controls have no effect, so
+            -- hide their entire column and its note. Switching back to tier 1
+            -- restores them without rebuilding the page.
+            local zoneVisible = state.MonsterRandomMode < 2
+            local zoneColumn = refs.column2
+            if zoneColumn and zoneColumn:IsValid() then
+                zoneColumn:SetVisibility(zoneVisible and 0 or 1)
+            end
+            local note = refs.poolNote
+            if note and note:IsValid() then
+                note:SetVisibility(zoneVisible and 3 or 1)
+            end
+        end
         local function refreshRows()
             for _, option in ipairs(OPTIONS) do
                 local button = buttons[option.key]
@@ -457,7 +473,9 @@ function M.start(ctx)
                     pcall(function() button.Label:SetText(FText(text)) end)
                 end
             end
+            refreshColumnVisibility()
         end
+        refreshColumnVisibility()
         local function setStatus(text)
             if statusLabel and statusLabel:IsValid() then
                 pcall(function() statusLabel:SetText(FText(text)) end)
