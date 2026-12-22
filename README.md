@@ -1,6 +1,6 @@
 # QDRandomizer — Queen's Domain 随机 Mod
 
-版本：1.3.14  
+版本：1.4.0-ui-exp.1（ESC 选项菜单实验分支）  
 数据版本：12  
 运行环境：Queen's Domain（Steam / UE4.27）+ UE4SS 4.0.0 或更新版本。
 
@@ -11,9 +11,15 @@
     `...\QueensDomain\Binaries\Win64\ue4ss\Mods\QDRandomizer`
 3.  保留文件夹内的 `enabled.txt`。
 4.  重启游戏。UE4SS 日志中应出现：
-    `[QDRandomizer] Loaded v1.3.14 (data 12)`。
+    `[QDRandomizer] Loaded v1.4.0-ui-exp.1 (data 12)`。
 
 如果需要临时关闭：删除或重命名 `enabled.txt` 后重启游戏。已生成的角色布局不会因此被删除；重新启用后仍使用原布局。
+
+### ESC 选项菜单依赖（实验分支）
+
+本实验分支的 `QDRandomizer 选项` 页面依赖 **Vanilla UI Library 1.0.4**（Nexus Mods #118）。请将它的 `VanillaUILibrary` 文件夹解压到同一个 `ue4ss/Mods/` 目录，并保留其中的 `enabled.txt`。启动日志应同时出现 `[VanillaUILibrary] API 1 ready (release 1.0.4)` 和 `Loaded v1.4.0-ui-exp.1 (data 12)`。
+
+如果未安装或未启用 Vanilla UI Library，随机 Mod 本体仍可正常加载，只会在日志中提示 ESC 选项不可用。打开 ESC → 选项，左侧列表会有 `QDRandomizer 选项`；页面中的布尔选项写入 `config.lua`，**重启游戏后生效**，不会重掷当前角色的布局。
 
 ## 已实现范围（推荐口径）
 
@@ -219,6 +225,7 @@ return {
 - v1.3.12 修复 v1.3.11 的领取卡死：v1.3.11 的 `Pickup` 后置钩子也会在“已拥有初始武器”时销毁 Actor。实际领取时 `GrantItemsAndActivate` 先写入背包并设置标记，随后 `Pickup` 回调检测到已拥有，直接把仍处于拾取动画、持有输入锁的 Actor 销毁，导致玩家无法行动。v1.3.12 只在 `ReceiveBeginPlay` 检查并移除重新生成的重复拾取物；`Pickup` 钩子保持单纯重映射，不销毁正在完成领取流程的 Actor。只改 `main.lua` 和版本号，数据版本仍为 **12**，无需重新随机或迁移。
 - v1.3.13 修复 v1.3.12 领取后仍出现第二把初始武器：日志显示 v1.3.12 领取时 `Starter claimed marker saved` 后仍有两次 `Starter pickup -> wep_rusted_greataxe`，但返回营地时没有新的 `Starter pickup` 日志，说明重复外观来自同一个已领取 Actor 的领取后回调被我们反复重映射，而不是重新领取。v1.3.13 让 `remapPickupCallback` 在检测到随机初始武器已拥有时直接跳过重映射（仅记录 `post-grant remap skipped` 调试日志），不再写配置、网格、材质或 Transform，原版隐藏/停用 Actor 的流程得以正常结束；首次领取前的映射、`ReceiveBeginPlay` 重复 Actor 清理和 `GrantItemsAndActivate` 领取标记均保留。只改 `main.lua` 和版本号，数据版本仍为 **12**，无需重随机或迁移。
 - v1.3.14 修复 v1.3.13 仍未消除的营地重复初始武器：v1.3.13 日志确认领取后两次 `post-grant remap skipped`，但之后没有新的 `Starter pickup` / `ReceiveBeginPlay` 记录，说明模型由 `Knight_RustySwordPickup_C` 自己的 `QuestStateInterface` 回调重新显示，而我们此前没有挂这两个钩子。v1.3.14 注册 `SetQuestStateActive` / `SetQuestStateInactive` 后置钩子；检测到已拥有抽中的初始武器时不重映射，并在原版回调返回后 `SetActorHiddenInGame(true)`、`SetActorEnableCollision(false)`，仅隐藏不销毁 Actor。日志新增 `post-grant remap skipped and kept hidden`。数据版本仍为 **12**，无需重随机或迁移。
+- v1.4.0-ui-exp.1（ESC 选项菜单实验分支，从 v1.3.14 新建）新增 `Scripts/qdr_options.lua`，通过 **Vanilla UI Library 1.0.4** 在 ESC → 选项列表追加 `QDRandomizer 选项` 页面。当前选项清单：`随机化物品`、`随机化怪物`、`诊断日志（高级）` 三个布尔开关，以及 `恢复默认（重新开启随机）`。点击后只把对应布尔值写回 `config.lua` 并保留原注释和其他配置，重启游戏后生效；不会重掷已有布局。缺少 Vanilla UI Library 时只记录一条警告，不影响随机本体。数据版本仍为 **12**。
 - 早期版本曾额外固定 Mask of Second Sight、Fossilized Anemone 两个能力饰品；v1.3.7 起只保留 Mask of Second Sight 固定，Fossilized Anemone 已回到 Accessory 池。
 
 以上修正均已写入最新 `Scripts/qdr_data.lua` 与 `build_report.txt`，以实现阶段数据为准。

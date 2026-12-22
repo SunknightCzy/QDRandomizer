@@ -1999,6 +1999,28 @@ if config.ConsoleCommands then
     registerConsole()
 end
 
+-- Optional ESC-menu settings page, backed by Vanilla UI Library. This is a
+-- soft dependency: if the library is missing or disabled the randomizer keeps
+-- working and logs one warning instead of failing.
+do
+    local OptionsModule, optionsErr = loadLuaModule("qdr_options.lua")
+    if not OptionsModule or type(OptionsModule.start) ~= "function" then
+        warnOnce("options-module", "Could not load ESC options module: " .. tostring(optionsErr))
+    else
+        local ok, startErr = pcall(OptionsModule.start, {
+            scriptsDir = scriptsDir,
+            configPath = scriptsDir .. "../config.lua",
+            config = config,
+            debug = debug,
+            warnOnce = warnOnce,
+        })
+        if not ok then
+            warnOnce("options-init", "ESC options page unavailable (install/enable Vanilla UI Library 1.0.4+): "
+                .. tostring(startErr))
+        end
+    end
+end
+
 -- Try an initial non-creating refresh for the case where a save is already
 -- active when the mod finishes loading. (Normally mods load at the title
 -- screen, before the player chooses a character.)
