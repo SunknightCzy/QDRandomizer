@@ -1748,7 +1748,23 @@ installBlueprintHook("/Game/Blueprints/FS_GameInstance.FS_GameInstance_C", "Forc
 -- at interaction/pickup time so the final write is as close as possible to
 -- the actual grant.
 local function remapPickupCallback(self)
-    applyPickupMapping(pget(self))
+    local actor = pget(self)
+    -- After the randomized starter has been granted, the native pickup
+    -- completion flow still calls Pickup / HideToWaitForActivation / state
+    -- callbacks. Do not re-apply item config, transforms or visuals during
+    -- those callbacks: that re-arms the already-taken starter and can leave
+    -- its ground model visible again when the camp reloads. Leave the
+    -- original deactivation flow alone once the starter is owned.
+    if config.RandomizeItems and currentLayout then
+        local target = currentLayout.starterItem
+        if target and target ~= data.starter.item
+            and objectShortName(classOf(actor)) == starterClassShort
+            and starterAlreadyOwned(actor, target) then
+            debug("Starter pickup post-grant remap skipped (already owned " .. tostring(target) .. ")")
+            return
+        end
+    end
+    applyPickupMapping(actor)
 end
 
 installBlueprintHook("/Game/Blueprints/ItemPickup_Base.ItemPickup_Base_C", "ReceiveBeginPlay",
