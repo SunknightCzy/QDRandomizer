@@ -75,7 +75,7 @@ local STRINGS = {
             SplitElitePools = "Elite zone randomization",
             SplitEyePools = "Eye zone randomization",
             MonsterRandomMode = "Monster randomization mode",
-            DebugLogging = "Diagnostic logging (advanced)",
+            DebugLogging = "Diagnostic logging",
         },
         monsterModes = {
             [1] = "Monster mode: 1 · Replacement",
@@ -110,6 +110,27 @@ function M.languageFor(value)
 end
 
 function M.detectLanguage()
+    -- Authoritative live value: the game stores the currently selected language
+    -- in the active FS_SystemSave.LanguageCode and that object changes as soon
+    -- as the player picks another language in the native Options menu.
+    local found, gameInstance = pcall(FindFirstOf, "FS_GameInstance_C")
+    if found and gameInstance ~= nil then
+        local active, systemSave = pcall(function() return gameInstance.ActiveSystemSave end)
+        if active and systemSave ~= nil then
+            local valueOk, code = pcall(function() return systemSave.LanguageCode end)
+            if valueOk and code ~= nil then
+                local text
+                for _, method in ipairs({ "ToString", "GetString" }) do
+                    local converted, value = pcall(function() return code[method](code) end)
+                    if converted and type(value) == "string" and value ~= "" then text = value; break end
+                end
+                if text == nil and type(code) == "string" and code ~= "" then text = code end
+                if text ~= nil then
+                    return M.languageFor(text), text, "ActiveSystemSave.LanguageCode"
+                end
+            end
+        end
+    end
     local ok, library = pcall(StaticFindObject, "/Script/Engine.Default__KismetInternationalizationLibrary")
     if ok and library ~= nil then
         for _, method in ipairs({ "GetCurrentLanguage", "GetCurrentCultureName", "GetCurrentLocale" }) do
@@ -119,9 +140,9 @@ function M.detectLanguage()
             end
         end
     end
-    -- The native reflection class is not always constructed this early.
-    -- The game saves its chosen language in GameUserSettings.ini, so read the
-    -- same persisted value the native selector writes.
+    -- Startup fallback only: before the game loads ActiveSystemSave the native
+    -- options screen always re-detects the live LanguageCode. The engine's
+    -- GameUserSettings Culture value may lag behind the in-game selector.
     local localAppData = os.getenv("LOCALAPPDATA")
     local candidates = {}
     if localAppData and localAppData ~= "" then
@@ -381,7 +402,8 @@ function M.start(ctx)
                 class = "VerticalBox",
                 children = cells,
                 slot = function(slot)
-                    ui:layout(slot, { fill = 1, padding = { Left = 10, Top = 0, Right = 10, Bottom = 0 } })
+                    local weight = colIndex == 3 and 1.2 or 1
+                    ui:layout(slot, { fill = weight, padding = { Left = 10, Top = 0, Right = 10, Bottom = 0 } })
                 end,
             }
         end
@@ -444,7 +466,7 @@ function M.start(ctx)
         })
         pageScope:keep(ui:mount(canvas, "settings.panel", function() return tree end, function(slot)
             ui:layout(slot, {
-                anchors = { Minimum = { X = 0.12, Y = 0.17 }, Maximum = { X = 0.88, Y = 0.83 } },
+                anchors = { Minimum = { X = 0.10, Y = 0.17 }, Maximum = { X = 0.90, Y = 0.83 } },
                 offsets = { Left = 0, Top = 0, Right = 0, Bottom = 0 },
                 alignment = { X = 0, Y = 0 },
             })
@@ -552,6 +574,28 @@ function M.start(ctx)
             pcall(function() action.widget:InvalidateLayoutAndVolatility() end)
         end
         refreshRootCaption()
+        -- The native Options language row updates ActiveSystemSave.LanguageCode
+        -- in place without reconstructing OptionsMenu. Poll a few times per
+        -- second while the menu is live so the root caption and the page text
+        -- follow a language change immediately, with no restart or reopen.
+        local tickCount = 0
+        if ui.watch then
+            local okWatch, watcher = pcall(function()
+                return ui:watch("/Game/UI/Menus/OptionsMenu.OptionsMenu_C:Tick", function(ref)
+                    tickCount = tickCount + 1
+                    if tickCount % 12 ~= 0 then return end
+                    local newLanguage, newRaw, newSource = M.detectLanguage()
+                    if newLanguage ~= language then
+                        language, rawLanguage, languageSource = newLanguage, newRaw, newSource
+                        strings = M.text(language)
+                        refreshRootCaption()
+                        log("language changed live -> " .. tostring(language)
+                            .. " (" .. tostring(rawLanguage) .. " via " .. tostring(languageSource) .. ")")
+                    end
+                end, true)
+            end)
+            if okWatch and watcher then screen:keep(watcher) end
+        end
         if ExecuteInGameThreadWithDelay then
             pcall(ExecuteInGameThreadWithDelay, 100, refreshRootCaption)
         end

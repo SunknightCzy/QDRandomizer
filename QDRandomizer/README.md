@@ -1,6 +1,6 @@
 # QDRandomizer — Queen's Domain 随机 Mod
 
-版本：1.4.0-ui-exp.4（ESC 选项菜单实验分支）  
+版本：1.4.0-ui-exp.5（ESC 选项菜单实验分支）  
 数据版本：12  
 运行环境：Queen's Domain（Steam / UE4.27）+ UE4SS 4.0.0 或更新版本。
 
@@ -11,17 +11,17 @@
     `...\QueensDomain\Binaries\Win64\ue4ss\Mods\QDRandomizer`
 3.  保留文件夹内的 `enabled.txt`。
 4.  重启游戏。UE4SS 日志中应出现：
-    `[QDRandomizer] Loaded v1.4.0-ui-exp.4 (data 12)`。
+    `[QDRandomizer] Loaded v1.4.0-ui-exp.5 (data 12)`。
 
 如果需要临时关闭：删除或重命名 `enabled.txt` 后重启游戏。已生成的角色布局不会因此被删除；重新启用后仍使用原布局。
 
 ### ESC 选项菜单依赖（实验分支）
 
-本实验分支的 `随机MOD` / `QDRandomizer` 选项页面依赖 **Vanilla UI Library 1.0.4**（Nexus Mods #118）。请将它的 `VanillaUILibrary` 文件夹解压到同一个 `ue4ss/Mods/` 目录，并保留其中的 `enabled.txt`。启动日志应同时出现 `[VanillaUILibrary] API 1 ready (release 1.0.4)` 和 `Loaded v1.4.0-ui-exp.4 (data 12)`。
+本实验分支的 `随机MOD` / `QDRandomizer` 选项页面依赖 **Vanilla UI Library 1.0.4**（Nexus Mods #118）。请将它的 `VanillaUILibrary` 文件夹解压到同一个 `ue4ss/Mods/` 目录，并保留其中的 `enabled.txt`。启动日志应同时出现 `[VanillaUILibrary] API 1 ready (release 1.0.4)` 和 `Loaded v1.4.0-ui-exp.5 (data 12)`。
 
 如果未安装或未启用 Vanilla UI Library，随机 Mod 本体仍可正常加载，只会在日志中提示 ESC 选项不可用。打开 ESC → 选项，左侧列表会有 `随机MOD`（英文客户端为 `QDRandomizer`）；页面中的布尔选项写入 `config.lua`，**重启游戏后生效**。关闭/开启随机化仍只切换运行开关；更改两个敌人分池选项时，下一次读档/新建角色会按该角色原种子仅重建敌人目标，物品目标、发放列表和 starter 不变。
 
-选项界面跟随游戏语言：简体中文下 Mod 名为 **随机MOD**（选项列表显示 `随机MOD`，页面标题为 `随机MOD 设置`），所有选项名、开关状态和保存提示均为中文；英文下显示 `QDRandomizer`，页面标题为 `QDRandomizer Settings`，选项和状态提示均为英文。语言从游戏保存的当前语言/文化读取，并在每次打开原生 OptionsMenu 时重新检测。
+选项界面跟随游戏真实语言：简体中文下 Mod 名为 **随机MOD**（根选项 `随机MOD`、标题 `随机MOD 设置`、全部选项/状态/提示中文）；其他语言界面使用英文 `QDRandomizer` / `QDRandomizer Settings` / 全部英文。运行时优先读取 `FS_GameInstance_C.ActiveSystemSave.LanguageCode`（FString 经 `ToString()` 转字符串）；该对象是原生语言选择器即时更新的权威值，不再依赖可能滞后的 `GameUserSettings.ini` Culture。打开 OptionsMenu 时检测，并用其原生 Tick 节流轮询当前语言：在原生界面切换语言后根选项标题立即跟随；关闭并重新打开/或直接进入本 Mod 页面时，所有新显示文字均为当前语言，无需重启游戏。启动早期 ActiveSystemSave 尚未加载时才回退到引擎 API/配置文件。
 
 当前选项以三列排布。玩法列：`随机化物品`（开）、`随机化怪物`（开）。分区随机化列：`精英怪分区随机化`（关）、`眼类分区随机化`（关）；仅在怪物模式1显示并生效。开启后按与普通怪相同的四个分区（`100_GR` starter 与1/2/3档）随机，保留地面/飞行/水生隔离与类别隔离；眼类四分区22/19/25/5，精英地面3/9/14/7，精英飞行 BigBat 属第2档单成员、水生 Fisher 属第1档单成员；只有精英槽的 `120_GR_goldenroom` 归 starter、`310_LIB_exterior` 归第3档。高级列：`怪物模式`三档（默认 `1 · 替换`；`2 · 全随机` 与 `3 · 全随机` 当前等价）与 `诊断日志（高级）`（关）。怪物模式2/3为有放回独立抽取：对现有除皇家卫士外的1653个可随机槽位，每个槽位从自己的隔离类别中去重的148−3=145种非Boss、非皇家卫士物种内均匀抽取（允许槽位间重复）：地面普通+精英共用117种（1271槽）、飞行普通+精英共用13种（174槽）、水生普通+精英共用6种（113槽）、眼类仅7种（71槽）、藤壶仅2种（24槽）。眼类、藤壶、飞行、水生不与普通地面或彼此混合；皇家卫士3槽排除并保持原版。Boss本体、Boss机制绑定守卫/增援、测试或非生成EnemyData不在任何候选池内。模式1保持原池内置换；模式2/3忽略并保存两个分区开关，同时选项页把整个“分区随机化”列及提示折叠隐藏，切回档位1会立即恢复显示。布局保存 `monsterRandomMode`；dataVersion仍为12；旧布局缺字段按1处理。配置变化时用原种子重建敌人目标并保留全部物品 targets/grants/starter。
 
@@ -238,3 +238,4 @@ return {
 以上修正均已写入最新 `Scripts/qdr_data.lua` 与 `build_report.txt`，以实现阶段数据为准。
 - v1.4.0-ui-exp.3：① 选项页改为三列紧凑布局：玩法（随机化物品/怪物）、分区随机化（精英/眼类）、高级（怪物模式/诊断日志），恢复默认与返回并排；页面不再纵向堆叠七个大按钮。② “四池随机化”中文表述改为“分区随机化”，英文改用 `zone randomization`。③ 高级列新增三档 `MonsterRandomMode`（默认1）：档位1为现有的池内置换；档位2、3暂为相同效果的全随机，即对1656个现有随机槽位逐槽从148种去重非Boss种类中有放回均匀独立抽取（非交换），允许重复且不保留原池的多重集、移动类型或类别。Boss本体、Boss绑定守卫/增援和测试数据排除。模式2/3忽略分区开关但保存它们；切换模式只重建敌人目标。配置旧文件自动补 `MonsterRandomMode = 1`，选项界面点击档位按钮按1→2→3→1循环并显示当前档位。
 - v1.4.0-ui-exp.4：全随机模式口径收紧——皇家卫士排除并保持原版；普通地面+精英地面共用117种、飞行13种、水生6种、眼类7种、藤壶2种的各自隔离池，各槽位在所属池内有放回均匀抽取，不跨类别、不跨移动类型。档位2/3仍等价并忽略分区开关；UI在档位2/3自动折叠隐藏整个“分区随机化”列（含说明），切回1立即恢复。只重建敌人目标，物品数据不变。
+- v1.4.0-ui-exp.5：修复游戏内切英文后 Mod 选项仍中文。原检测读取的 `GameUserSettings.ini [Internationalization] Culture` 在原生语言切换后仍是旧值。现优先读取实时 `FS_GameInstance.ActiveSystemSave.LanguageCode`（`FString:ToString()`），并在 OptionsMenu Tick 轮询比对，语言改变时即时重设根条目文本/失效重绘；实机中文→日语→其他语言→英文切换后根条目立即变为 `QDRandomizer`，进入页面标题、三列标题、六项标签、说明/状态和按钮全部为英文。英文高级列标签去掉冗余 `(advanced)` 并略增其列权重/页面宽度防止截字。
