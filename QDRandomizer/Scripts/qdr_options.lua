@@ -10,13 +10,114 @@ local M = {}
 
 local CLIENT_ID = "QDRandomizer.Options"
 local OPTIONS = {
-    { key = "RandomizeItems", label = "随机化物品" },
-    { key = "RandomizeMonsters", label = "随机化怪物" },
-    { key = "DebugLogging", label = "诊断日志（高级）", advanced = true },
+    { key = "RandomizeItems" },
+    { key = "RandomizeMonsters" },
+    { key = "DebugLogging", advanced = true },
 }
 local DEFAULTS = { RandomizeItems = true, RandomizeMonsters = true, DebugLogging = false }
 
 M.OPTIONS = OPTIONS
+
+-- Player-facing UI strings. The Chinese mod name is intentionally "随机MOD";
+-- the English presentation keeps the original QDRandomizer name. The game's
+-- active language/culture chooses the table at runtime.
+local STRINGS = {
+    zh = {
+        entry = "随机MOD",
+        title = "随机MOD 设置",
+        intro = "在此调整随机MOD的选项。更改会写入 config.lua，重启游戏后生效。",
+        options = {
+            RandomizeItems = "随机化物品",
+            RandomizeMonsters = "随机化怪物",
+            DebugLogging = "诊断日志（高级）",
+        },
+        on = "开启",
+        off = "关闭",
+        colon = "：",
+        statusCurrent = "当前为已保存的配置。",
+        saved = function(label, stateText) return "已保存：" .. label .. " → " .. stateText .. "。重启游戏后生效。" end,
+        saveFailed = "保存失败：",
+        restored = "已恢复默认；重启游戏后生效。",
+        resetFailed = "恢复默认失败：",
+        reset = "恢复默认（重新开启随机）",
+        back = "返回",
+    },
+    en = {
+        entry = "QDRandomizer",
+        title = "QDRandomizer Settings",
+        intro = "Adjust QDRandomizer's options here. Changes are written to config.lua and take effect after restarting the game.",
+        options = {
+            RandomizeItems = "Randomize items",
+            RandomizeMonsters = "Randomize monsters",
+            DebugLogging = "Diagnostic logging (advanced)",
+        },
+        on = "On",
+        off = "Off",
+        colon = ": ",
+        statusCurrent = "Showing the saved configuration.",
+        saved = function(label, stateText) return "Saved: " .. label .. " → " .. stateText .. ". Takes effect after restarting the game." end,
+        saveFailed = "Save failed: ",
+        restored = "Defaults restored. Takes effect after restarting the game.",
+        resetFailed = "Restoring defaults failed: ",
+        reset = "Restore defaults (re-enable randomization)",
+        back = "Back",
+    },
+}
+M.STRINGS = STRINGS
+
+function M.languageFor(value)
+    local text = tostring(value or ""):lower()
+    if text:match("^zh") or text:find("chinese", 1, true)
+        or text:find("hans", 1, true) or text:find("hant", 1, true)
+        or text:find("简体", 1, true) or text:find("繁體", 1, true) then
+        return "zh"
+    end
+    return "en"
+end
+
+function M.detectLanguage()
+    local ok, library = pcall(StaticFindObject, "/Script/Engine.Default__KismetInternationalizationLibrary")
+    if ok and library ~= nil then
+        for _, method in ipairs({ "GetCurrentLanguage", "GetCurrentCultureName", "GetCurrentLocale" }) do
+            local called, value = pcall(function() return library[method](library) end)
+            if called and type(value) == "string" and value ~= "" then
+                return M.languageFor(value), value, method
+            end
+        end
+    end
+    -- The native reflection class is not always constructed this early.
+    -- The game saves its chosen language in GameUserSettings.ini, so read the
+    -- same persisted value the native selector writes.
+    local localAppData = os.getenv("LOCALAPPDATA")
+    local candidates = {}
+    if localAppData and localAppData ~= "" then
+        for _, flavor in ipairs({ "WindowsNoEditor", "Windows" }) do
+            candidates[#candidates + 1] = localAppData .. "\\QueensDomain\\Saved\\Config\\"
+                .. flavor .. "\\GameUserSettings.ini"
+        end
+    end
+    local appData = os.getenv("APPDATA")
+    if appData and appData ~= "" then
+        candidates[#candidates + 1] = appData .. "\\QueensDomain\\Saved\\Config\\WindowsNoEditor\\GameUserSettings.ini"
+    end
+    for _, path in ipairs(candidates) do
+        local file = io.open(path, "rb")
+        if file then
+            local content = file:read("a") or ""
+            file:close()
+            local culture = content:match("Culture%s*=%s*([^\r\n]+)")
+                or content:match("Language%s*=%s*([^\r\n]+)")
+            if culture and culture ~= "" then
+                return M.languageFor(culture), culture, "GameUserSettings.ini"
+            end
+        end
+    end
+    return "en", "<unavailable>", "fallback"
+end
+
+function M.text(language)
+    return STRINGS[M.languageFor(language)]
+end
 
 local function trimLineEnding(line)
     return line:match("^(.-)\r?$")
@@ -116,8 +217,8 @@ function M.saveOptions(path, current, changes)
     return true
 end
 
-local function optionLabel(option, value)
-    return option.label .. "：" .. (value and "开启" or "关闭")
+local function optionLabel(option, value, strings)
+    return strings.options[option.key] .. strings.colon .. (value and strings.on or strings.off)
 end
 
 function M.start(ctx)
@@ -166,23 +267,26 @@ function M.start(ctx)
     for _, option in ipairs(OPTIONS) do state[option.key] = ctx.config[option.key] == true end
     local function log(message) if ctx.debug then ctx.debug("[Options] " .. tostring(message)) end end
     local function warn(message) if ctx.warnOnce then ctx.warnOnce("options-ui", message) end end
+    local language, rawLanguage, languageSource = M.detectLanguage()
+    local strings = M.text(language)
+    log("language " .. tostring(rawLanguage) .. " (" .. tostring(languageSource) .. ") -> " .. language)
 
     local function buildSettingsPage(menu, canvas, pageScope, close)
         local buttons, statusLabel = {}, nil
         local rows = {}
         rows[#rows + 1] = {
-            create = function(owner) return ui:text(owner, "heading", "QDRandomizer 设置") end,
+            create = function(owner) return ui:text(owner, "heading", strings.title) end,
             slot = function(slot) ui:layout(slot, { padding = { Left = 8, Top = 0, Right = 8, Bottom = 14 } }) end,
         }
         rows[#rows + 1] = {
-            create = function(owner) return ui:text(owner, "body", "在此调整本 Mod 的选项。更改会写入 config.lua，重启游戏后生效。") end,
+            create = function(owner) return ui:text(owner, "body", strings.intro) end,
             slot = function(slot) ui:layout(slot, { padding = { Left = 8, Top = 0, Right = 8, Bottom = 18 } }) end,
         }
         for _, option in ipairs(OPTIONS) do
             rows[#rows + 1] = {
                 id = option.key,
                 create = function(owner)
-                    local button = ui:button(owner, optionLabel(option, state[option.key]))
+                    local button = ui:button(owner, optionLabel(option, state[option.key], strings))
                     buttons[option.key] = button
                     return button
                 end,
@@ -196,19 +300,19 @@ function M.start(ctx)
         rows[#rows + 1] = {
             id = "status",
             create = function(owner)
-                statusLabel = ui:text(owner, "body", "当前为已保存的配置。")
+                statusLabel = ui:text(owner, "body", strings.statusCurrent)
                 return statusLabel
             end,
             slot = function(slot) ui:layout(slot, { padding = { Left = 8, Top = 0, Right = 8, Bottom = 14 } }) end,
         }
         rows[#rows + 1] = {
             id = "resetDefaults",
-            create = function(owner) return ui:button(owner, "恢复默认（重新开启随机）") end,
+            create = function(owner) return ui:button(owner, strings.reset) end,
             slot = function(slot) ui:layout(slot, { padding = { Left = 8, Top = 5, Right = 8, Bottom = 5 } }) end,
         }
         rows[#rows + 1] = {
             id = "back",
-            create = function(owner) return ui:button(owner, "返回") end,
+            create = function(owner) return ui:button(owner, strings.back) end,
             slot = function(slot) ui:layout(slot, { padding = { Left = 8, Top = 5, Right = 8, Bottom = 5 } }) end,
         }
         local tree, refs = ui:build(menu, {
@@ -234,7 +338,7 @@ function M.start(ctx)
             for _, option in ipairs(OPTIONS) do
                 local button = buttons[option.key]
                 if button and button:IsValid() then
-                    local text = optionLabel(option, state[option.key])
+                    local text = optionLabel(option, state[option.key], strings)
                     pcall(function() button.name = FText(text) end)
                     pcall(function() button.Label:SetText(FText(text)) end)
                 end
@@ -252,10 +356,10 @@ function M.start(ctx)
                 local ok, err = M.saveOptions(ctx.configPath, state, { [option.key] = requested })
                 if ok then
                     refreshRows()
-                    setStatus("已保存：" .. option.label .. " → " .. (requested and "开启" or "关闭") .. "。重启游戏后生效。")
+                    setStatus(strings.saved(strings.options[option.key], requested and strings.on or strings.off))
                     log("saved " .. option.key .. "=" .. tostring(requested))
                 else
-                    setStatus("保存失败：" .. tostring(err))
+                    setStatus(strings.saveFailed .. tostring(err))
                     if ctx.warnOnce then ctx.warnOnce("options-save", "Could not save option: " .. tostring(err)) end
                 end
             end, { optionsMenu = menu }))
@@ -265,10 +369,10 @@ function M.start(ctx)
             local ok, err = M.saveOptions(ctx.configPath, state, DEFAULTS)
             if ok then
                 refreshRows()
-                setStatus("已恢复默认；重启游戏后生效。")
+                setStatus(strings.restored)
                 log("restored default options")
             else
-                setStatus("恢复默认失败：" .. tostring(err))
+                setStatus(strings.resetFailed .. tostring(err))
                 if ctx.warnOnce then ctx.warnOnce("options-reset", "Could not restore default options: " .. tostring(err)) end
             end
         end, { optionsMenu = menu }))
@@ -278,7 +382,14 @@ function M.start(ctx)
     end
 
     ui:onScreen("OptionsMenu", function(owner, screen)
-        local action = assert(ui:rootAction(owner, "qdr.settings", "QDRandomizer 选项"))
+        -- Re-read the active language whenever a fresh OptionsMenu becomes
+        -- visible, so changing language in the native selector updates our
+        -- root entry and the page text the next time Options is opened.
+        language, rawLanguage, languageSource = M.detectLanguage()
+        strings = M.text(language)
+        log("language " .. tostring(rawLanguage) .. " (" .. tostring(languageSource)
+            .. ") -> " .. language .. " (OptionsMenu)")
+        local action = assert(ui:rootAction(owner, "qdr.settings", strings.entry))
         screen:keep(action)
         local panel
         local function openSettings()

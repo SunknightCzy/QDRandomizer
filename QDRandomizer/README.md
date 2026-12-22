@@ -19,7 +19,9 @@
 
 本实验分支的 `QDRandomizer 选项` 页面依赖 **Vanilla UI Library 1.0.4**（Nexus Mods #118）。请将它的 `VanillaUILibrary` 文件夹解压到同一个 `ue4ss/Mods/` 目录，并保留其中的 `enabled.txt`。启动日志应同时出现 `[VanillaUILibrary] API 1 ready (release 1.0.4)` 和 `Loaded v1.4.0-ui-exp.1 (data 12)`。
 
-如果未安装或未启用 Vanilla UI Library，随机 Mod 本体仍可正常加载，只会在日志中提示 ESC 选项不可用。打开 ESC → 选项，左侧列表会有 `QDRandomizer 选项`；页面中的布尔选项写入 `config.lua`，**重启游戏后生效**，不会重掷当前角色的布局。
+如果未安装或未启用 Vanilla UI Library，随机 Mod 本体仍可正常加载，只会在日志中提示 ESC 选项不可用。打开 ESC → 选项，左侧列表会有 `随机MOD`（英文客户端为 `QDRandomizer`）；页面中的布尔选项写入 `config.lua`，**重启游戏后生效**，不会重掷当前角色的布局。
+
+选项界面跟随游戏语言：简体中文下 Mod 名为 **随机MOD**（选项列表显示 `随机MOD`，页面标题为 `随机MOD 设置`），所有选项名、开关状态和保存提示均为中文；英文下显示 `QDRandomizer`，页面标题为 `QDRandomizer Settings`，选项和状态提示均为英文。语言从游戏保存的当前语言/文化读取，并在每次打开原生 OptionsMenu 时重新检测。
 
 ## 已实现范围（推荐口径）
 
@@ -226,6 +228,7 @@ return {
 - v1.3.13 修复 v1.3.12 领取后仍出现第二把初始武器：日志显示 v1.3.12 领取时 `Starter claimed marker saved` 后仍有两次 `Starter pickup -> wep_rusted_greataxe`，但返回营地时没有新的 `Starter pickup` 日志，说明重复外观来自同一个已领取 Actor 的领取后回调被我们反复重映射，而不是重新领取。v1.3.13 让 `remapPickupCallback` 在检测到随机初始武器已拥有时直接跳过重映射（仅记录 `post-grant remap skipped` 调试日志），不再写配置、网格、材质或 Transform，原版隐藏/停用 Actor 的流程得以正常结束；首次领取前的映射、`ReceiveBeginPlay` 重复 Actor 清理和 `GrantItemsAndActivate` 领取标记均保留。只改 `main.lua` 和版本号，数据版本仍为 **12**，无需重随机或迁移。
 - v1.3.14 修复 v1.3.13 仍未消除的营地重复初始武器：v1.3.13 日志确认领取后两次 `post-grant remap skipped`，但之后没有新的 `Starter pickup` / `ReceiveBeginPlay` 记录，说明模型由 `Knight_RustySwordPickup_C` 自己的 `QuestStateInterface` 回调重新显示，而我们此前没有挂这两个钩子。v1.3.14 注册 `SetQuestStateActive` / `SetQuestStateInactive` 后置钩子；检测到已拥有抽中的初始武器时不重映射，并在原版回调返回后 `SetActorHiddenInGame(true)`、`SetActorEnableCollision(false)`，仅隐藏不销毁 Actor。日志新增 `post-grant remap skipped and kept hidden`。数据版本仍为 **12**，无需重随机或迁移。
 - v1.4.0-ui-exp.1（ESC 选项菜单实验分支，从 v1.3.14 新建）新增 `Scripts/qdr_options.lua`，通过 **Vanilla UI Library 1.0.4** 在 ESC → 选项列表追加 `QDRandomizer 选项` 页面。当前选项清单：`随机化物品`、`随机化怪物`、`诊断日志（高级）` 三个布尔开关，以及 `恢复默认（重新开启随机）`。点击后只把对应布尔值写回 `config.lua` 并保留原注释和其他配置，重启游戏后生效；不会重掷已有布局。缺少 Vanilla UI Library 时只记录一条警告，不影响随机本体。数据版本仍为 **12**。
+- v1.4.0-ui-exp.1 中英文界面：中文 Mod 名设为 **随机MOD**（根选项列表 `随机MOD`、标题 `随机MOD 设置`），英文使用 `QDRandomizer` / `QDRandomizer Settings`；三个选项、On/Off、保存/恢复默认/失败/当前状态提示全部提供独立中英文文字。当前语言从 UE `KismetInternationalizationLibrary` 查询，若启动时该类尚未构造，则读取 `%LOCALAPPDATA%\QueensDomain\Saved\Config\WindowsNoEditor\GameUserSettings.ini` 中游戏自己保存的 `[Internationalization] Culture`；每次打开 OptionsMenu 再检测一次。自动测试覆盖 `zh-CN`/`zh-Hans` → 中文、`en-US`/未知语言 → 英文以及全部显示字符串；实机在 `zh-Hans` 下确认根选项 `随机MOD` 与完整中文页面显示正确。数据版本仍为 **12**。
 - 早期版本曾额外固定 Mask of Second Sight、Fossilized Anemone 两个能力饰品；v1.3.7 起只保留 Mask of Second Sight 固定，Fossilized Anemone 已回到 Accessory 池。
 
 以上修正均已写入最新 `Scripts/qdr_data.lua` 与 `build_report.txt`，以实现阶段数据为准。
