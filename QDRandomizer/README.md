@@ -1,6 +1,6 @@
 # QDRandomizer — Queen's Domain 随机 Mod
 
-版本：1.4.0-ui-exp.1（ESC 选项菜单实验分支）  
+版本：1.4.0-ui-exp.2（ESC 选项菜单实验分支）  
 数据版本：12  
 运行环境：Queen's Domain（Steam / UE4.27）+ UE4SS 4.0.0 或更新版本。
 
@@ -11,17 +11,19 @@
     `...\QueensDomain\Binaries\Win64\ue4ss\Mods\QDRandomizer`
 3.  保留文件夹内的 `enabled.txt`。
 4.  重启游戏。UE4SS 日志中应出现：
-    `[QDRandomizer] Loaded v1.4.0-ui-exp.1 (data 12)`。
+    `[QDRandomizer] Loaded v1.4.0-ui-exp.2 (data 12)`。
 
 如果需要临时关闭：删除或重命名 `enabled.txt` 后重启游戏。已生成的角色布局不会因此被删除；重新启用后仍使用原布局。
 
 ### ESC 选项菜单依赖（实验分支）
 
-本实验分支的 `QDRandomizer 选项` 页面依赖 **Vanilla UI Library 1.0.4**（Nexus Mods #118）。请将它的 `VanillaUILibrary` 文件夹解压到同一个 `ue4ss/Mods/` 目录，并保留其中的 `enabled.txt`。启动日志应同时出现 `[VanillaUILibrary] API 1 ready (release 1.0.4)` 和 `Loaded v1.4.0-ui-exp.1 (data 12)`。
+本实验分支的 `随机MOD` / `QDRandomizer` 选项页面依赖 **Vanilla UI Library 1.0.4**（Nexus Mods #118）。请将它的 `VanillaUILibrary` 文件夹解压到同一个 `ue4ss/Mods/` 目录，并保留其中的 `enabled.txt`。启动日志应同时出现 `[VanillaUILibrary] API 1 ready (release 1.0.4)` 和 `Loaded v1.4.0-ui-exp.2 (data 12)`。
 
-如果未安装或未启用 Vanilla UI Library，随机 Mod 本体仍可正常加载，只会在日志中提示 ESC 选项不可用。打开 ESC → 选项，左侧列表会有 `随机MOD`（英文客户端为 `QDRandomizer`）；页面中的布尔选项写入 `config.lua`，**重启游戏后生效**，不会重掷当前角色的布局。
+如果未安装或未启用 Vanilla UI Library，随机 Mod 本体仍可正常加载，只会在日志中提示 ESC 选项不可用。打开 ESC → 选项，左侧列表会有 `随机MOD`（英文客户端为 `QDRandomizer`）；页面中的布尔选项写入 `config.lua`，**重启游戏后生效**。关闭/开启随机化仍只切换运行开关；更改两个敌人分池选项时，下一次读档/新建角色会按该角色原种子仅重建敌人目标，物品目标、发放列表和 starter 不变。
 
 选项界面跟随游戏语言：简体中文下 Mod 名为 **随机MOD**（选项列表显示 `随机MOD`，页面标题为 `随机MOD 设置`），所有选项名、开关状态和保存提示均为中文；英文下显示 `QDRandomizer`，页面标题为 `QDRandomizer Settings`，选项和状态提示均为英文。语言从游戏保存的当前语言/文化读取，并在每次打开原生 OptionsMenu 时重新检测。
+
+当前选项清单（默认值）：`随机化物品`（开）、`随机化怪物`（开）、`精英怪四池随机化`（关）、`眼类四池随机化`（关）、`诊断日志（高级）`（关）。后加入的两个选项默认保持原来的单一池；开启后该类别按与普通怪相同的四档分池：`100_GR` starter 档和 1/2/3 难度档，同时保留飞行、水生、地面移动隔离与类别隔离。当前数据的池大小：眼类 starter/1/2/3 = 22/19/25/5（全部地面）；精英怪地面 = 3/9/14/7（starter/1/2/3），飞行仅 1 只属于第2档、水生仅 1 只属于第1档，因此这两个单成员池不变。只有精英刷怪点、没有普通刷怪点的两张地图按邻近区域归组：`120_GR_goldenroom` → starter，`310_LIB_exterior` → 第3档。旧 `config.lua` 没有这两个键也能正常启动；从菜单保存时会自动把缺失的键插入配置表。布局文件新增 `splitElitePools` / `splitEyePools` 快照字段，dataVersion 仍为 12；旧布局缺少字段按 false 处理。若布局快照与当前配置不一致，会用原种子重建敌人目标并保留全部物品数据。
 
 ## 已实现范围（推荐口径）
 
@@ -229,6 +231,8 @@ return {
 - v1.3.14 修复 v1.3.13 仍未消除的营地重复初始武器：v1.3.13 日志确认领取后两次 `post-grant remap skipped`，但之后没有新的 `Starter pickup` / `ReceiveBeginPlay` 记录，说明模型由 `Knight_RustySwordPickup_C` 自己的 `QuestStateInterface` 回调重新显示，而我们此前没有挂这两个钩子。v1.3.14 注册 `SetQuestStateActive` / `SetQuestStateInactive` 后置钩子；检测到已拥有抽中的初始武器时不重映射，并在原版回调返回后 `SetActorHiddenInGame(true)`、`SetActorEnableCollision(false)`，仅隐藏不销毁 Actor。日志新增 `post-grant remap skipped and kept hidden`。数据版本仍为 **12**，无需重随机或迁移。
 - v1.4.0-ui-exp.1（ESC 选项菜单实验分支，从 v1.3.14 新建）新增 `Scripts/qdr_options.lua`，通过 **Vanilla UI Library 1.0.4** 在 ESC → 选项列表追加 `QDRandomizer 选项` 页面。当前选项清单：`随机化物品`、`随机化怪物`、`诊断日志（高级）` 三个布尔开关，以及 `恢复默认（重新开启随机）`。点击后只把对应布尔值写回 `config.lua` 并保留原注释和其他配置，重启游戏后生效；不会重掷已有布局。缺少 Vanilla UI Library 时只记录一条警告，不影响随机本体。数据版本仍为 **12**。
 - v1.4.0-ui-exp.1 中英文界面：中文 Mod 名设为 **随机MOD**（根选项列表 `随机MOD`、标题 `随机MOD 设置`），英文使用 `QDRandomizer` / `QDRandomizer Settings`；三个选项、On/Off、保存/恢复默认/失败/当前状态提示全部提供独立中英文文字。当前语言从 UE `KismetInternationalizationLibrary` 查询，若启动时该类尚未构造，则读取 `%LOCALAPPDATA%\QueensDomain\Saved\Config\WindowsNoEditor\GameUserSettings.ini` 中游戏自己保存的 `[Internationalization] Culture`；每次打开 OptionsMenu 再检测一次。自动测试覆盖 `zh-CN`/`zh-Hans` → 中文、`en-US`/未知语言 → 英文以及全部显示字符串；实机在 `zh-Hans` 下确认根选项 `随机MOD` 与完整中文页面显示正确。数据版本仍为 **12**。
+- v1.4.0-ui-exp.2：① 修复根选项 `随机MOD` 在鼠标移入前偶发不绘字：`ui:rootAction` 创建后立即及 100ms 后重新设置标题、可见性/渲染透明度并调用 `InvalidateLayoutAndVolatility()`，不再依赖悬停触发 Slate 重绘。② 新增 `SplitElitePools`（精英怪四池随机化）与 `SplitEyePools`（眼类四池随机化）两个玩家选项，默认关闭。关闭时保持原来的单池、相同种子目标逐项不变；开启后精英/眼类各自分为 `100_GR` starter + 1/2/3档 四个与普通怪相同的地理难度池，仍保留类别、移动类型隔离。眼类四池为22/19/25/5；精英怪地面为3/9/14/7，飞行的 BigBat（2档）与水生的 Fisher（1档）为单成员池。仅含精英刷怪点的 `120_GR_goldenroom` 归 starter、`310_LIB_exterior` 归第3档。配置文件自动补全新键；布局保存 `splitElitePools`/`splitEyePools` 快照，配置变化时仅用原种子重建敌人目标，物品 targets/grants/starter 保持冻结。数据版本仍为 **12**。
+- v1.4.0-ui-exp.2 界面的面板高度与行距已调整，五个选项、状态、恢复默认和返回按钮在 2560×1440 实测界面中全部完整显示。
 - 早期版本曾额外固定 Mask of Second Sight、Fossilized Anemone 两个能力饰品；v1.3.7 起只保留 Mask of Second Sight 固定，Fossilized Anemone 已回到 Accessory 池。
 
 以上修正均已写入最新 `Scripts/qdr_data.lua` 与 `build_report.txt`，以实现阶段数据为准。

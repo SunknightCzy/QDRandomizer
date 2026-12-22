@@ -80,7 +80,23 @@ end
 --   royal:   the three Royal Orbewa Guards permute only among their own slots
 -- Bosses, fixed guards, and spawners activated by boss controllers are
 -- intentionally absent from every randomized pool and therefore remain vanilla.
-local function collectEnemyPools(data)
+--
+-- Optional player settings SplitElitePools / SplitEyePools replace the single
+-- elite or eye pool with the same four bands as ordinary monsters: the
+-- 100_GR "starter" band and ordinary rank bands 1..3. Movement isolation is
+-- kept inside each band. The two elite maps that have no ordinary spawner
+-- table of their own are assigned by location/progression:
+--   120_GR_goldenroom -> starter (first-area bonus room)
+--   310_LIB_exterior  -> 3       (exterior of the Library, like 300_LIB)
+local ELITE_ONLY_MAP_RANK = {
+    ["120_GR_goldenroom"] = "starter",
+    ["310_LIB_exterior"] = 3,
+}
+
+local function collectEnemyPools(data, options)
+    options = options or {}
+    local splitElite = options.SplitElitePools == true
+    local splitEye = options.SplitEyePools == true
     local groups = {}
     local function add(key, slot)
         local group = groups[key]
@@ -91,6 +107,29 @@ local function collectEnemyPools(data)
         group.slots[#group.slots + 1] = slot
         group.tokens[#group.tokens + 1] = slot.enemyData
     end
+    local mapRank
+    if splitElite or splitEye then
+        -- Use the same map -> difficulty band table as ordinary monsters.
+        -- Deriving it from data.spawners keeps the band definition in one
+        -- place even if a future data refresh adds or renames a map.
+        mapRank = {}
+        for _, slot in ipairs(data.spawners or {}) do
+            local previous = mapRank[slot.map]
+            if previous ~= nil and tostring(previous) ~= tostring(slot.rankGroup) then
+                error("map has multiple ordinary rank groups: " .. tostring(slot.map), 2)
+            end
+            mapRank[slot.map] = slot.rankGroup
+        end
+    end
+    local function rankOf(slot, category)
+        local rank = slot.rankGroup
+        if rank == nil then rank = mapRank and mapRank[slot.map] end
+        if rank == nil and category == "elite" then rank = ELITE_ONLY_MAP_RANK[slot.map] end
+        if rank == nil then
+            error("cannot assign " .. tostring(category) .. " slot to a rank band: " .. tostring(slot.id), 2)
+        end
+        return tostring(rank)
+    end
     for _, slot in ipairs(data.spawners or {}) do
         if slot.rankGroup == nil then
             error("regular spawner has no rankGroup: " .. tostring(slot.id), 2)
@@ -98,10 +137,18 @@ local function collectEnemyPools(data)
         add("R" .. tostring(slot.rankGroup) .. "|" .. enemyMovement(slot), slot)
     end
     for _, slot in ipairs(data.eliteSpawners or {}) do
-        add("E|" .. enemyMovement(slot), slot)
+        if splitElite then
+            add("E|" .. rankOf(slot, "elite") .. "|" .. enemyMovement(slot), slot)
+        else
+            add("E|" .. enemyMovement(slot), slot)
+        end
     end
     for _, slot in ipairs(data.eyeSpawners or {}) do
-        add("Y|" .. enemyMovement(slot), slot)
+        if splitEye then
+            add("Y|" .. rankOf(slot, "eye") .. "|" .. enemyMovement(slot), slot)
+        else
+            add("Y|" .. enemyMovement(slot), slot)
+        end
     end
     for _, slot in ipairs(data.barnacleSpawners or {}) do
         add("B|" .. enemyMovement(slot), slot)
@@ -113,7 +160,10 @@ local function collectEnemyPools(data)
 end
 
 local function assignEnemyPools(data, layout, rng)
-    local groups = collectEnemyPools(data)
+    local groups = collectEnemyPools(data, {
+        SplitElitePools = layout.splitElitePools == true,
+        SplitEyePools = layout.splitEyePools == true,
+    })
     local keys = {}
     for key in pairs(groups) do keys[#keys + 1] = key end
     table.sort(keys)
@@ -130,7 +180,7 @@ local function assignEnemyPools(data, layout, rng)
     return true
 end
 
-function Layout.generate(data, seed, RNG)
+function Layout.generate(data, seed, RNG, options)
     assert(type(seed) == "number" and seed > 0, "seed must be a positive number")
     assert(type(data.starter) == "table" and data.starter.item, "data.starter missing")
 
@@ -144,6 +194,8 @@ function Layout.generate(data, seed, RNG)
         targets = {},
         grants = {},
         spawnerTargets = {},
+        splitElitePools = options and options.SplitElitePools == true or false,
+        splitEyePools = options and options.SplitEyePools == true or false,
     }
 
     local collected = collectItemSlots(data)
@@ -431,15 +483,21 @@ end
 -- Rebuild every enemy target from the new data, while leaving all item targets
 -- and grants untouched. Fixed guards and boss-linked add spawners deliberately
 -- have no entry in spawnerTargets anymore, so they revert to vanilla.
-function Layout.migrateEnemyPools(data, layout, RNG)
+function Layout.migrateEnemyPools(data, layout, RNG, options)
     if type(layout) ~= "table" or type(layout.spawnerTargets) ~= "table" then
         return nil, "layout spawnerTargets missing"
     end
     local rng = RNG.new(layout.seed)
-    local rebuilt = {}
-    local ok, err = pcall(assignEnemyPools, data, { spawnerTargets = rebuilt }, rng)
+    local rebuilt = {
+        spawnerTargets = {},
+        splitElitePools = options and options.SplitElitePools == true or false,
+        splitEyePools = options and options.SplitEyePools == true or false,
+    }
+    local ok, err = pcall(assignEnemyPools, data, rebuilt, rng)
     if not ok then return nil, tostring(err) end
-    layout.spawnerTargets = rebuilt
+    layout.spawnerTargets = rebuilt.spawnerTargets
+    layout.splitElitePools = rebuilt.splitElitePools
+    layout.splitEyePools = rebuilt.splitEyePools
     return true
 end
 
@@ -570,7 +628,10 @@ function Layout.validate(data, layout)
         end
     end
 
-    local groups = collectEnemyPools(data)
+    local groups = collectEnemyPools(data, {
+        SplitElitePools = layout.splitElitePools == true,
+        SplitEyePools = layout.splitEyePools == true,
+    })
     local assigned = {}
     local keys = {}
     for key in pairs(groups) do keys[#keys + 1] = key end
@@ -622,6 +683,8 @@ function Layout.serialize(layout)
     lines[#lines + 1] = string.format("    modVersion = %s,", quote(layout.modVersion or ""))
     lines[#lines + 1] = string.format("    seed = %d,", layout.seed)
     lines[#lines + 1] = string.format("    starterItem = %s,", quote(layout.starterItem))
+    lines[#lines + 1] = string.format("    splitElitePools = %s,", tostring(layout.splitElitePools == true))
+    lines[#lines + 1] = string.format("    splitEyePools = %s,", tostring(layout.splitEyePools == true))
     lines[#lines + 1] = "    targets = {"
     for _, key in ipairs(sortedKeys(layout.targets)) do
         lines[#lines + 1] = string.format("        [%s] = %s,", quote(key), quote(layout.targets[key]))

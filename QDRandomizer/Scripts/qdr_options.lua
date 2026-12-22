@@ -12,9 +12,19 @@ local CLIENT_ID = "QDRandomizer.Options"
 local OPTIONS = {
     { key = "RandomizeItems" },
     { key = "RandomizeMonsters" },
+    { key = "SplitElitePools" },
+    { key = "SplitEyePools" },
     { key = "DebugLogging", advanced = true },
 }
-local DEFAULTS = { RandomizeItems = true, RandomizeMonsters = true, DebugLogging = false }
+local DEFAULTS = {
+    RandomizeItems = true,
+    RandomizeMonsters = true,
+    SplitElitePools = false,
+    SplitEyePools = false,
+    DebugLogging = false,
+}
+local KNOWN_OPTIONS = {}
+for _, option in ipairs(OPTIONS) do KNOWN_OPTIONS[option.key] = true end
 
 M.OPTIONS = OPTIONS
 
@@ -29,6 +39,8 @@ local STRINGS = {
         options = {
             RandomizeItems = "随机化物品",
             RandomizeMonsters = "随机化怪物",
+            SplitElitePools = "精英怪四池随机化",
+            SplitEyePools = "眼类四池随机化",
             DebugLogging = "诊断日志（高级）",
         },
         on = "开启",
@@ -49,6 +61,8 @@ local STRINGS = {
         options = {
             RandomizeItems = "Randomize items",
             RandomizeMonsters = "Randomize monsters",
+            SplitElitePools = "Elite four-pool randomization",
+            SplitEyePools = "Eye four-pool randomization",
             DebugLogging = "Diagnostic logging (advanced)",
         },
         on = "On",
@@ -128,6 +142,7 @@ end
 function M.editConfigText(text, key, value)
     if type(text) ~= "string" then return nil, "config text is unavailable" end
     if type(value) ~= "boolean" then return nil, "option value must be boolean" end
+    if not KNOWN_OPTIONS[key] then return nil, "unknown option: " .. tostring(key) end
     local literal = value and "true" or "false"
     local newline = text:find("\r\n", 1, true) and "\r\n" or "\n"
     local changed, count = 0, 0
@@ -145,8 +160,22 @@ function M.editConfigText(text, key, value)
     -- gmatch over text..newline yields one trailing empty item in addition to
     -- the real final line; drop only that synthetic item.
     if #out > 0 and out[#out] == "" and text:sub(-#newline) == newline then out[#out] = nil end
-    if count == 0 then return nil, "missing boolean option: " .. tostring(key) end
     if count > 1 then return nil, "duplicate boolean option: " .. tostring(key) end
+    if count == 0 then
+        -- Older config.lua files (for example upgraded from v1.3.14) do not
+        -- contain newly introduced switches yet. Add them inside the returned
+        -- table, leaving comments and all existing values untouched.
+        local inserted = false
+        for i, line in ipairs(out) do
+            if line:match("^%s*return%s*{") then
+                local indent = (line:match("^(%s*)") or "") .. "    "
+                table.insert(out, i + 1, indent .. key .. " = " .. literal .. ",")
+                inserted = true
+                break
+            end
+        end
+        if not inserted then return nil, "config table not found for new option: " .. tostring(key) end
+    end
     return table.concat(out, newline) .. newline
 end
 
@@ -276,11 +305,11 @@ function M.start(ctx)
         local rows = {}
         rows[#rows + 1] = {
             create = function(owner) return ui:text(owner, "heading", strings.title) end,
-            slot = function(slot) ui:layout(slot, { padding = { Left = 8, Top = 0, Right = 8, Bottom = 14 } }) end,
+            slot = function(slot) ui:layout(slot, { padding = { Left = 8, Top = 0, Right = 8, Bottom = 8 } }) end,
         }
         rows[#rows + 1] = {
             create = function(owner) return ui:text(owner, "body", strings.intro) end,
-            slot = function(slot) ui:layout(slot, { padding = { Left = 8, Top = 0, Right = 8, Bottom = 18 } }) end,
+            slot = function(slot) ui:layout(slot, { padding = { Left = 8, Top = 0, Right = 8, Bottom = 10 } }) end,
         }
         for _, option in ipairs(OPTIONS) do
             rows[#rows + 1] = {
@@ -290,12 +319,12 @@ function M.start(ctx)
                     buttons[option.key] = button
                     return button
                 end,
-                slot = function(slot) ui:layout(slot, { padding = { Left = 8, Top = 5, Right = 8, Bottom = 5 } }) end,
+                slot = function(slot) ui:layout(slot, { padding = { Left = 8, Top = 2, Right = 8, Bottom = 2 } }) end,
             }
         end
         rows[#rows + 1] = {
             create = function(owner) return ui:text(owner, "body", " " ) end,
-            slot = function(slot) ui:layout(slot, { padding = { Left = 8, Top = 4, Right = 8, Bottom = 0 } }) end,
+            slot = function(slot) ui:layout(slot, { padding = { Left = 8, Top = 2, Right = 8, Bottom = 0 } }) end,
         }
         rows[#rows + 1] = {
             id = "status",
@@ -303,17 +332,17 @@ function M.start(ctx)
                 statusLabel = ui:text(owner, "body", strings.statusCurrent)
                 return statusLabel
             end,
-            slot = function(slot) ui:layout(slot, { padding = { Left = 8, Top = 0, Right = 8, Bottom = 14 } }) end,
+            slot = function(slot) ui:layout(slot, { padding = { Left = 8, Top = 0, Right = 8, Bottom = 8 } }) end,
         }
         rows[#rows + 1] = {
             id = "resetDefaults",
             create = function(owner) return ui:button(owner, strings.reset) end,
-            slot = function(slot) ui:layout(slot, { padding = { Left = 8, Top = 5, Right = 8, Bottom = 5 } }) end,
+            slot = function(slot) ui:layout(slot, { padding = { Left = 8, Top = 2, Right = 8, Bottom = 2 } }) end,
         }
         rows[#rows + 1] = {
             id = "back",
             create = function(owner) return ui:button(owner, strings.back) end,
-            slot = function(slot) ui:layout(slot, { padding = { Left = 8, Top = 5, Right = 8, Bottom = 5 } }) end,
+            slot = function(slot) ui:layout(slot, { padding = { Left = 8, Top = 2, Right = 8, Bottom = 2 } }) end,
         }
         local tree, refs = ui:build(menu, {
             class = "Border",
@@ -322,13 +351,13 @@ function M.start(ctx)
             end,
             children = {{
                 class = "VerticalBox",
-                slot = function(slot) ui:layout(slot, { padding = { Left = 48, Top = 34, Right = 48, Bottom = 34 } }) end,
+                slot = function(slot) ui:layout(slot, { padding = { Left = 48, Top = 24, Right = 48, Bottom = 24 } }) end,
                 children = rows,
             }},
         })
         pageScope:keep(ui:mount(canvas, "settings.panel", function() return tree end, function(slot)
             ui:layout(slot, {
-                anchors = { Minimum = { X = 0.20, Y = 0.10 }, Maximum = { X = 0.80, Y = 0.90 } },
+                anchors = { Minimum = { X = 0.20, Y = 0.025 }, Maximum = { X = 0.80, Y = 0.98 } },
                 offsets = { Left = 0, Top = 0, Right = 0, Bottom = 0 },
                 alignment = { X = 0, Y = 0 },
             })
@@ -391,6 +420,21 @@ function M.start(ctx)
             .. ") -> " .. language .. " (OptionsMenu)")
         local action = assert(ui:rootAction(owner, "qdr.settings", strings.entry))
         screen:keep(action)
+        -- rootAction is mounted during the native OptionsMenu tick. Force the
+        -- newly attached caption to paint without waiting for a pointer hover
+        -- to invalidate Slate.
+        local function refreshRootCaption()
+            if not action:alive() then return end
+            pcall(function() action.label:SetText(FText(strings.entry)) end)
+            pcall(function() action.label:SetVisibility(3) end)
+            pcall(function() action.label:SetRenderOpacity(1) end)
+            pcall(function() action.button:InvalidateLayoutAndVolatility() end)
+            pcall(function() action.widget:InvalidateLayoutAndVolatility() end)
+        end
+        refreshRootCaption()
+        if ExecuteInGameThreadWithDelay then
+            pcall(ExecuteInGameThreadWithDelay, 100, refreshRootCaption)
+        end
         local panel
         local function openSettings()
             if panel and panel:alive() then return end

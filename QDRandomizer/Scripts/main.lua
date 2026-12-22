@@ -27,6 +27,8 @@ local stateDir = scriptsDir .. "../state/"
 local DEFAULT_CONFIG = {
     RandomizeItems = true,
     RandomizeMonsters = true,
+    SplitElitePools = false,
+    SplitEyePools = false,
     DebugLogging = false,
     WriteLayoutFiles = true,
     ConsoleCommands = true,
@@ -46,7 +48,8 @@ do
         if ok and type(supplied) == "table" then
             for key, value in pairs(supplied) do
                 if key == "RandomizeItems" or key == "RandomizeMonsters" or key == "DebugLogging"
-                    or key == "WriteLayoutFiles" or key == "ConsoleCommands" then
+                    or key == "WriteLayoutFiles" or key == "ConsoleCommands"
+                    or key == "SplitElitePools" or key == "SplitEyePools" then
                     config[key] = value == true
                 end
             end
@@ -384,7 +387,55 @@ local function layoutForSeed(seed, storedVersion)
     if layout then
         if layout.dataVersion == data.dataVersion then
             local valid, err = Layout.validate(data, layout)
-            if valid then return layout end
+            if valid then
+                local wantedElite = config.SplitElitePools == true
+                local wantedEye = config.SplitEyePools == true
+                local haveElite = layout.splitElitePools == true
+                local haveEye = layout.splitEyePools == true
+                if wantedElite == haveElite and wantedEye == haveEye then
+                    return layout
+                end
+                -- Pool-layout settings changed. Rebuild only enemy targets
+                -- from the same frozen seed; item targets, grants and the
+                -- starter weapon stay exactly as they were.
+                say("Enemy pool options changed; rebuilding enemy targets (items preserved)")
+                local oldSpawnerTargets = layout.spawnerTargets
+                local oldSplitElite = layout.splitElitePools
+                local oldSplitEye = layout.splitEyePools
+                local oldModVersion = layout.modVersion
+                local ok, changed, rebuildErr = pcall(Layout.migrateEnemyPools, data, layout, RNG, config)
+                if ok and changed then
+                    local rebuiltValid, rebuiltErr = Layout.validate(data, layout)
+                    if rebuiltValid then
+                        layout.modVersion = data.modVersion
+                        local written, writeErr = writeLayoutFile(layout)
+                        if written then
+                            say("Rebuilt enemy targets for pool options: splitElitePools="
+                                .. tostring(wantedElite) .. ", splitEyePools=" .. tostring(wantedEye)
+                                .. "; item targets preserved")
+                            return layout
+                        end
+                        warnOnce("pool-option-write", "Could not save rebuilt enemy targets: " .. tostring(writeErr))
+                        return layout
+                    end
+                    layout.spawnerTargets = oldSpawnerTargets
+                    layout.splitElitePools = oldSplitElite
+                    layout.splitEyePools = oldSplitEye
+                    layout.modVersion = oldModVersion
+                    warnOnce("pool-option-validate", "Rebuilt layout for changed pool options failed validation: "
+                        .. tostring(rebuiltErr))
+                else
+                    layout.spawnerTargets = oldSpawnerTargets
+                    layout.splitElitePools = oldSplitElite
+                    layout.splitEyePools = oldSplitEye
+                    layout.modVersion = oldModVersion
+                    warnOnce("pool-option-rebuild", "Could not rebuild layout for changed pool options: "
+                        .. tostring(changed) .. " / " .. tostring(rebuildErr))
+                end
+                -- Preserve the previous valid frozen layout if the rebuild
+                -- could not be produced; do not destroy the character's items.
+                return layout
+            end
             say("Frozen layout failed validation (" .. tostring(err) .. "); trying to regenerate")
         else
             say("Frozen layout came from data version " .. tostring(layout.dataVersion)
@@ -419,7 +470,7 @@ local function layoutForSeed(seed, storedVersion)
                     end
                 end
                 if okLayout and oldVersion < 12 then
-                    local ok, changed, migrateErr = pcall(Layout.migrateEnemyPools, data, layout, RNG)
+                    local ok, changed, migrateErr = pcall(Layout.migrateEnemyPools, data, layout, RNG, config)
                     if not ok or changed == nil then
                         okLayout = false
                         warnOnce("enemy-pool-migration",
@@ -483,7 +534,7 @@ local function layoutForSeed(seed, storedVersion)
             .. tostring(storedVersion) .. ", current " .. tostring(data.dataVersion) .. ")")
         return nil
     end
-    local ok, generated = pcall(Layout.generate, data, seed, RNG)
+    local ok, generated = pcall(Layout.generate, data, seed, RNG, config)
     if not ok then
         say("Could not regenerate layout: " .. tostring(generated))
         return nil
@@ -1521,7 +1572,7 @@ local function refreshCharacter(instance, reason, allowNew)
         local hasSaved, checked = readBoolProperty(save, "HasEverSaved")
         if allowNew and checked and hasSaved == false then
             local newSeed = generateSeed(save)
-            local ok, layout = pcall(Layout.generate, data, newSeed, RNG)
+            local ok, layout = pcall(Layout.generate, data, newSeed, RNG, config)
             if not ok then
                 say("Could not generate new layout: " .. tostring(layout))
                 setCurrentState(instance, save, nil, nil, nil, "legacy")

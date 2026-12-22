@@ -9,6 +9,15 @@ return {
     RandomizeItems = true,
     RandomizeMonsters = true,
 
+    -- Optional finer randomizer pools for the next newly generated layout.
+    -- false keeps the original single elite/eye pool. true splits that
+    -- category into the same four bands as ordinary monsters (100_GR starter,
+    -- then rank 1/2/3, still isolated by movement type). Changing these two
+    -- switches rebuilds only enemy targets on the next load; item targets are
+    -- preserved.
+    SplitElitePools = false,
+    SplitEyePools = false,
+
     -- Print detailed hook and application diagnostics to UE4SS.log and the
     -- mod's state/qdr.log file.
     DebugLogging = false,
