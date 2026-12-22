@@ -1165,6 +1165,73 @@ local function applyPickupItem(actor, targetKey, quantity, preserve, grantPlan, 
     syncPickupVisuals(actor, targetKey, useTargetRestTransform, true)
 end
 
+-- The vanilla Knight_RustySwordPickup destroys itself only when the player
+-- owns the original RustySword_Item or its evolved form. A randomized starter
+-- is a different item, so the vanilla check stays false forever and the camp
+-- keeps offering the remapped starter again after every map load. Mirror the
+-- vanilla ownership check for the chosen starter (including its evolved form).
+-- A persisted claim is only a fallback for the unlikely case where the game's
+-- inventory query is unavailable.
+local STARTER_CLAIM_KEY = "QDRandomizerStarterClaimed"
+-- Evolved weapons are not part of the randomized item catalog (data.items),
+-- so their object paths are listed explicitly. Vanilla checks RustySword_Item
+-- and RustedSwordEvolved_Item; the randomized Rusted Spear can likewise evolve
+-- into Jigeki's Serpent Thrust and stop counting as the base starter item.
+local STARTER_EVOLUTIONS = {
+    wep_rustysword = "/Game/Items/Weapons/RustedSwordEvolved/RustedSwordEvolved_Item.RustedSwordEvolved_Item",
+    wep_rustyspear = "/Game/Items/Weapons/BasicSpearEvolved/BasicSpearEvolved_Item.BasicSpearEvolved_Item",
+}
+
+local function starterInventoryCount(actor, starterItem)
+    local utils = StaticFindObject("/Script/QueensDomain.Default__FS_SaveGameUtils")
+    if not isValid(utils) then return nil, "FS_SaveGameUtils unavailable" end
+    local meta = data.items[starterItem]
+    if not meta then return nil, "starter metadata unavailable: " .. tostring(starterItem) end
+    local candidates = { meta.path }
+    if STARTER_EVOLUTIONS[starterItem] then
+        candidates[#candidates + 1] = STARTER_EVOLUTIONS[starterItem]
+    end
+    local total = 0
+    for _, path in ipairs(candidates) do
+        local itemObj = loadObject(path)
+        if not isValid(itemObj) then return nil, "item object unavailable: " .. tostring(path) end
+        local soft = objectToSoftReference(itemObj)
+        if soft == nil then return nil, "soft item reference unavailable: " .. tostring(path) end
+        local ok, count = pcall(function() return utils:GetInventoryItemCountSoft(actor, soft) end)
+        if not ok or type(count) ~= "number" then
+            return nil, "inventory query failed for " .. tostring(path) .. ": " .. tostring(count)
+        end
+        total = total + count
+    end
+    return total
+end
+
+local function starterAlreadyOwned(actor, starterItem)
+    if starterItem == data.starter.item then return false end
+    local count, queryErr = starterInventoryCount(actor, starterItem)
+    if count ~= nil then
+        if count > 0 then
+            if readNamed(currentSave, STARTER_CLAIM_KEY) ~= 1 then
+                writeMarker(currentInstance, currentSave, STARTER_CLAIM_KEY, 1)
+            end
+            return true
+        end
+        return false
+    end
+    warnOnce("starter-ownership", "Could not check randomized starter ownership: " .. tostring(queryErr))
+    return readNamed(currentSave, STARTER_CLAIM_KEY) == 1
+end
+
+local function rememberStarterClaim()
+    if currentSaveKind ~= "random" or not currentLayout then return end
+    local target = currentLayout.starterItem
+    if not target or target == data.starter.item then return end
+    if readNamed(currentSave, STARTER_CLAIM_KEY) == 1 then return end
+    if writeMarker(currentInstance, currentSave, STARTER_CLAIM_KEY, 1) then
+        debug("Starter claimed marker saved: " .. tostring(target))
+    end
+end
+
 local function applyPickupMapping(actor)
     if not config.RandomizeItems or not currentLayout then return end
     local className = objectShortName(classOf(actor))
@@ -1744,13 +1811,41 @@ installBlueprintHook("/Game/Items/Treasure/GoldCrab/GoldCrab_Pickup.GoldCrab_Pic
 installBlueprintHook("/Game/Items/Treasure/GoldCrab/GoldCrab_Pickup.GoldCrab_Pickup_C", "Pickup",
     remapPickupCallback, "pickup-goldcrab-pickup")
 
--- The starter sword pickup overrides ReceiveBeginPlay and configures itself
--- after the base event. Re-apply the frozen starter mapping after that override
--- and again when the starter pickup is triggered.
+-- The starter sword pickup overrides ReceiveBeginPlay and Pickup. Its original
+-- ReceiveBeginPlay starts another pickup animation whenever the player has
+-- neither the vanilla RustySword nor RustedSwordEvolved. For a randomized
+-- starter, this check is now satisfied by owning the chosen starter (or its
+-- evolved form): remove a respawned duplicate before remapping it. The first
+-- pickup still works normally because inventory does not contain it yet.
+local function starterPickupCallback(self)
+    local actor = pget(self)
+    if not config.RandomizeItems or not currentLayout then return end
+    local target = currentLayout.starterItem
+    if target and target ~= data.starter.item and starterAlreadyOwned(actor, target) then
+        local ok, destroyErr = pcall(function() actor:K2_DestroyActor() end)
+        if ok then
+            debug("Starter pickup duplicate suppressed; already owned " .. tostring(target))
+        else
+            warnOnce("starter-duplicate-destroy", "Could not remove duplicate starter pickup: " .. tostring(destroyErr))
+        end
+        return
+    end
+    applyPickupMapping(actor)
+end
+
+local function starterGrantedCallback(self)
+    local actor = pget(self)
+    if not config.RandomizeItems or not currentLayout then return end
+    if objectShortName(classOf(actor)) ~= starterClassShort then return end
+    rememberStarterClaim()
+end
+
 installBlueprintHook("/Game/NPCs/Knight/Knight_Ekonta/Knight_RustySwordPickup.Knight_RustySwordPickup_C", "ReceiveBeginPlay",
-    remapPickupCallback, "pickup-starter")
+    starterPickupCallback, "pickup-starter")
 installBlueprintHook("/Game/NPCs/Knight/Knight_Ekonta/Knight_RustySwordPickup.Knight_RustySwordPickup_C", "Pickup",
-    remapPickupCallback, "pickup-starter-pickup")
+    starterPickupCallback, "pickup-starter-pickup")
+installBlueprintHook("/Game/Blueprints/ItemPickup_Base.ItemPickup_Base_C", "GrantItemsAndActivate",
+    starterGrantedCallback, "pickup-starter-granted")
 
 -- Food quest reward classes are patched per index in the NPC RewardList. The
 -- post-BeginPlay hook also updates already-instantiated NPCs, while the shared
