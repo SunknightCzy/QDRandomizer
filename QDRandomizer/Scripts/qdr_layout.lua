@@ -180,6 +180,50 @@ local function assignEnemyPools(data, layout, rng)
     return true
 end
 
+local ENEMY_SLOT_LISTS = {
+    "spawners", "eliteSpawners", "eyeSpawners", "barnacleSpawners", "royalGuardSpawners",
+}
+
+local function normalizeMonsterRandomMode(options)
+    local raw = options and (options.MonsterRandomMode or options.monsterRandomMode)
+    local mode = tonumber(raw) or 1
+    if mode == 2 then return 2 end
+    if mode == 3 then return 3 end
+    return 1
+end
+
+local function collectFullRandomPool(data)
+    local seen, species = {}, {}
+    for _, listName in ipairs(ENEMY_SLOT_LISTS) do
+        for _, slot in ipairs(data[listName] or {}) do
+            if not seen[slot.enemyData] then
+                seen[slot.enemyData] = true
+                species[#species + 1] = slot.enemyData
+            end
+        end
+    end
+    table.sort(species)
+    return species
+end
+
+-- MonsterRandomMode 2/3: uniform independent draws WITH replacement from the
+-- unique non-boss species found in the five normal randomizable pools. Every
+-- existing randomizable spawner slot draws once; boss-only guards/adds, the
+-- boss actors themselves and test/non-spawning EnemyData are not in the pool.
+local function assignFullRandomEnemies(data, layout, rng)
+    local species = collectFullRandomPool(data)
+    if #species == 0 then error("full-random enemy species pool is empty", 2) end
+    local slots = {}
+    for _, listName in ipairs(ENEMY_SLOT_LISTS) do
+        for _, slot in ipairs(data[listName] or {}) do slots[#slots + 1] = slot end
+    end
+    table.sort(slots, function(a, b) return tostring(a.id) < tostring(b.id) end)
+    for _, slot in ipairs(slots) do
+        layout.spawnerTargets[slot.id] = species[rng:int(#species)]
+    end
+    return #slots, #species
+end
+
 function Layout.generate(data, seed, RNG, options)
     assert(type(seed) == "number" and seed > 0, "seed must be a positive number")
     assert(type(data.starter) == "table" and data.starter.item, "data.starter missing")
@@ -196,6 +240,7 @@ function Layout.generate(data, seed, RNG, options)
         spawnerTargets = {},
         splitElitePools = options and options.SplitElitePools == true or false,
         splitEyePools = options and options.SplitEyePools == true or false,
+        monsterRandomMode = normalizeMonsterRandomMode(options),
     }
 
     local collected = collectItemSlots(data)
@@ -251,10 +296,15 @@ function Layout.generate(data, seed, RNG, options)
         end
     end
 
-    -- Assign regular cross-map pools, the global elite pool and the special
-    -- three-slot Royal Orbewa Guard pool. Every group preserves its original
-    -- multiset; movement compatibility is encoded in the group keys above.
-    assignEnemyPools(data, layout, rng)
+    -- Mode 1 permutes each pool's original token multiset. Modes 2 and 3 are
+    -- currently identical full-random modes: every randomizable non-boss
+    -- spawner slot independently picks one of the unique non-boss species,
+    -- with replacement (duplicates between slots are expected).
+    if layout.monsterRandomMode >= 2 then
+        assignFullRandomEnemies(data, layout, rng)
+    else
+        assignEnemyPools(data, layout, rng)
+    end
 
     return layout
 end
@@ -492,12 +542,20 @@ function Layout.migrateEnemyPools(data, layout, RNG, options)
         spawnerTargets = {},
         splitElitePools = options and options.SplitElitePools == true or false,
         splitEyePools = options and options.SplitEyePools == true or false,
+        monsterRandomMode = normalizeMonsterRandomMode(options),
     }
-    local ok, err = pcall(assignEnemyPools, data, rebuilt, rng)
+    local ok, err = pcall(function()
+        if rebuilt.monsterRandomMode >= 2 then
+            assignFullRandomEnemies(data, rebuilt, rng)
+        else
+            assignEnemyPools(data, rebuilt, rng)
+        end
+    end)
     if not ok then return nil, tostring(err) end
     layout.spawnerTargets = rebuilt.spawnerTargets
     layout.splitElitePools = rebuilt.splitElitePools
     layout.splitEyePools = rebuilt.splitEyePools
+    layout.monsterRandomMode = rebuilt.monsterRandomMode
     return true
 end
 
@@ -628,28 +686,52 @@ function Layout.validate(data, layout)
         end
     end
 
-    local groups = collectEnemyPools(data, {
-        SplitElitePools = layout.splitElitePools == true,
-        SplitEyePools = layout.splitEyePools == true,
-    })
+    local mode = tonumber(layout.monsterRandomMode) or 1
+    if mode ~= 1 and mode ~= 2 and mode ~= 3 then
+        return nil, "invalid monsterRandomMode " .. tostring(layout.monsterRandomMode)
+    end
     local assigned = {}
-    local keys = {}
-    for key in pairs(groups) do keys[#keys + 1] = key end
-    table.sort(keys)
-    for _, key in ipairs(keys) do
-        local group = groups[key]
-        local targets = {}
-        for _, slot in ipairs(group.slots) do
-            local target = layout.spawnerTargets[slot.id]
-            if not target then
-                return nil, "layout is missing spawner slot " .. tostring(slot.id)
+    if mode >= 2 then
+        -- Full-random modes draw with replacement from the unique non-boss
+        -- species pool, so duplicates are valid but every target must belong
+        -- to that pool and every original randomizable slot must be present.
+        local allowed = {}
+        for _, species in ipairs(collectFullRandomPool(data)) do allowed[species] = true end
+        for _, listName in ipairs(ENEMY_SLOT_LISTS) do
+            for _, slot in ipairs(data[listName] or {}) do
+                local target = layout.spawnerTargets[slot.id]
+                if not target then
+                    return nil, "full-random layout is missing spawner slot " .. tostring(slot.id)
+                end
+                if not allowed[target] then
+                    return nil, "full-random target is not a non-boss species: " .. tostring(target)
+                end
+                assigned[slot.id] = true
             end
-            assigned[slot.id] = true
-            targets[#targets + 1] = target
         end
-        local err = checkCounts(countsOf(targets), countsOf(group.tokens), "spawners/" .. key)
-        if err then
-            return nil, err
+    else
+        local groups = collectEnemyPools(data, {
+            SplitElitePools = layout.splitElitePools == true,
+            SplitEyePools = layout.splitEyePools == true,
+        })
+        local keys = {}
+        for key in pairs(groups) do keys[#keys + 1] = key end
+        table.sort(keys)
+        for _, key in ipairs(keys) do
+            local group = groups[key]
+            local targets = {}
+            for _, slot in ipairs(group.slots) do
+                local target = layout.spawnerTargets[slot.id]
+                if not target then
+                    return nil, "layout is missing spawner slot " .. tostring(slot.id)
+                end
+                assigned[slot.id] = true
+                targets[#targets + 1] = target
+            end
+            local err = checkCounts(countsOf(targets), countsOf(group.tokens), "spawners/" .. key)
+            if err then
+                return nil, err
+            end
         end
     end
     for slotId in pairs(layout.spawnerTargets) do
@@ -685,6 +767,7 @@ function Layout.serialize(layout)
     lines[#lines + 1] = string.format("    starterItem = %s,", quote(layout.starterItem))
     lines[#lines + 1] = string.format("    splitElitePools = %s,", tostring(layout.splitElitePools == true))
     lines[#lines + 1] = string.format("    splitEyePools = %s,", tostring(layout.splitEyePools == true))
+    lines[#lines + 1] = string.format("    monsterRandomMode = %d,", normalizeMonsterRandomMode(layout))
     lines[#lines + 1] = "    targets = {"
     for _, key in ipairs(sortedKeys(layout.targets)) do
         lines[#lines + 1] = string.format("        [%s] = %s,", quote(key), quote(layout.targets[key]))

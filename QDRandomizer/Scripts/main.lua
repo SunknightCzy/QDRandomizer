@@ -29,6 +29,7 @@ local DEFAULT_CONFIG = {
     RandomizeMonsters = true,
     SplitElitePools = false,
     SplitEyePools = false,
+    MonsterRandomMode = 1,
     DebugLogging = false,
     WriteLayoutFiles = true,
     ConsoleCommands = true,
@@ -47,7 +48,12 @@ do
         local ok, supplied = pcall(chunk)
         if ok and type(supplied) == "table" then
             for key, value in pairs(supplied) do
-                if key == "RandomizeItems" or key == "RandomizeMonsters" or key == "DebugLogging"
+                if key == "MonsterRandomMode" then
+                    local mode = tonumber(value)
+                    if mode == 1 or mode == 2 or mode == 3 then
+                        config[key] = math.floor(mode)
+                    end
+                elseif key == "RandomizeItems" or key == "RandomizeMonsters" or key == "DebugLogging"
                     or key == "WriteLayoutFiles" or key == "ConsoleCommands"
                     or key == "SplitElitePools" or key == "SplitEyePools" then
                     config[key] = value == true
@@ -87,10 +93,14 @@ local function warnOnce(tag, message)
     say("WARNING " .. tostring(message))
 end
 
-for _, key in pairs({ "RandomizeItems", "RandomizeMonsters", "DebugLogging", "WriteLayoutFiles", "ConsoleCommands" }) do
+for _, key in pairs({ "RandomizeItems", "RandomizeMonsters", "DebugLogging", "WriteLayoutFiles", "ConsoleCommands",
+    "SplitElitePools", "SplitEyePools" }) do
     if type(config[key]) ~= "boolean" then
         config[key] = DEFAULT_CONFIG[key]
     end
+end
+if config.MonsterRandomMode ~= 1 and config.MonsterRandomMode ~= 2 and config.MonsterRandomMode ~= 3 then
+    config.MonsterRandomMode = DEFAULT_CONFIG.MonsterRandomMode
 end
 if configError then
     say("config.lua unavailable (" .. configError .. "); using defaults")
@@ -390,9 +400,11 @@ local function layoutForSeed(seed, storedVersion)
             if valid then
                 local wantedElite = config.SplitElitePools == true
                 local wantedEye = config.SplitEyePools == true
+                local wantedMode = config.MonsterRandomMode or 1
                 local haveElite = layout.splitElitePools == true
                 local haveEye = layout.splitEyePools == true
-                if wantedElite == haveElite and wantedEye == haveEye then
+                local haveMode = tonumber(layout.monsterRandomMode) or 1
+                if wantedElite == haveElite and wantedEye == haveEye and wantedMode == haveMode then
                     return layout
                 end
                 -- Pool-layout settings changed. Rebuild only enemy targets
@@ -402,6 +414,7 @@ local function layoutForSeed(seed, storedVersion)
                 local oldSpawnerTargets = layout.spawnerTargets
                 local oldSplitElite = layout.splitElitePools
                 local oldSplitEye = layout.splitEyePools
+                local oldMonsterRandomMode = layout.monsterRandomMode
                 local oldModVersion = layout.modVersion
                 local ok, changed, rebuildErr = pcall(Layout.migrateEnemyPools, data, layout, RNG, config)
                 if ok and changed then
@@ -412,6 +425,7 @@ local function layoutForSeed(seed, storedVersion)
                         if written then
                             say("Rebuilt enemy targets for pool options: splitElitePools="
                                 .. tostring(wantedElite) .. ", splitEyePools=" .. tostring(wantedEye)
+                                .. ", monsterRandomMode=" .. tostring(wantedMode)
                                 .. "; item targets preserved")
                             return layout
                         end
@@ -421,6 +435,7 @@ local function layoutForSeed(seed, storedVersion)
                     layout.spawnerTargets = oldSpawnerTargets
                     layout.splitElitePools = oldSplitElite
                     layout.splitEyePools = oldSplitEye
+                    layout.monsterRandomMode = oldMonsterRandomMode
                     layout.modVersion = oldModVersion
                     warnOnce("pool-option-validate", "Rebuilt layout for changed pool options failed validation: "
                         .. tostring(rebuiltErr))
@@ -428,6 +443,7 @@ local function layoutForSeed(seed, storedVersion)
                     layout.spawnerTargets = oldSpawnerTargets
                     layout.splitElitePools = oldSplitElite
                     layout.splitEyePools = oldSplitEye
+                    layout.monsterRandomMode = oldMonsterRandomMode
                     layout.modVersion = oldModVersion
                     warnOnce("pool-option-rebuild", "Could not rebuild layout for changed pool options: "
                         .. tostring(changed) .. " / " .. tostring(rebuildErr))

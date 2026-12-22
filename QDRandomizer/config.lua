@@ -18,6 +18,14 @@ return {
     SplitElitePools = false,
     SplitEyePools = false,
 
+    -- Advanced monster randomization mode (restart required; existing layouts
+    -- rebuild only their enemy targets when this changes):
+    --   1 = pool replacement, preserve each pool's original monster multiset
+    --   2 = full random except bosses: every randomizable spawner slot picks
+    --       independently from all 148 unique non-boss species, with replacement
+    --   3 = reserved third gear; currently identical to mode 2
+    MonsterRandomMode = 1,
+
     -- Print detailed hook and application diagnostics to UE4SS.log and the
     -- mod's state/qdr.log file.
     DebugLogging = false,

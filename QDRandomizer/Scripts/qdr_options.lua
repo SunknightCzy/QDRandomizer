@@ -14,6 +14,7 @@ local OPTIONS = {
     { key = "RandomizeMonsters" },
     { key = "SplitElitePools" },
     { key = "SplitEyePools" },
+    { key = "MonsterRandomMode", kind = "choice", values = { 1, 2, 3 }, advanced = true },
     { key = "DebugLogging", advanced = true },
 }
 local DEFAULTS = {
@@ -21,10 +22,11 @@ local DEFAULTS = {
     RandomizeMonsters = true,
     SplitElitePools = false,
     SplitEyePools = false,
+    MonsterRandomMode = 1,
     DebugLogging = false,
 }
 local KNOWN_OPTIONS = {}
-for _, option in ipairs(OPTIONS) do KNOWN_OPTIONS[option.key] = true end
+for _, option in ipairs(OPTIONS) do KNOWN_OPTIONS[option.key] = option end
 
 M.OPTIONS = OPTIONS
 
@@ -39,10 +41,19 @@ local STRINGS = {
         options = {
             RandomizeItems = "随机化物品",
             RandomizeMonsters = "随机化怪物",
-            SplitElitePools = "精英怪四池随机化",
-            SplitEyePools = "眼类四池随机化",
+            SplitElitePools = "精英怪分区随机化",
+            SplitEyePools = "眼类分区随机化",
+            MonsterRandomMode = "怪物随机模式",
             DebugLogging = "诊断日志（高级）",
         },
+        monsterModes = {
+            [1] = "怪物模式：1 · 替换",
+            [2] = "怪物模式：2 · 全随机",
+            [3] = "怪物模式：3 · 全随机",
+        },
+        monsterModeStates = { [1] = "档位1（替换）", [2] = "档位2（全随机）", [3] = "档位3（全随机）" },
+        poolNote = "精英/眼类分区随机只在怪物模式1（替换）下生效。",
+        columns = { "玩法", "分区随机化", "高级" },
         on = "开启",
         off = "关闭",
         colon = "：",
@@ -61,10 +72,19 @@ local STRINGS = {
         options = {
             RandomizeItems = "Randomize items",
             RandomizeMonsters = "Randomize monsters",
-            SplitElitePools = "Elite four-pool randomization",
-            SplitEyePools = "Eye four-pool randomization",
+            SplitElitePools = "Elite zone randomization",
+            SplitEyePools = "Eye zone randomization",
+            MonsterRandomMode = "Monster randomization mode",
             DebugLogging = "Diagnostic logging (advanced)",
         },
+        monsterModes = {
+            [1] = "Monster mode: 1 · Replacement",
+            [2] = "Monster mode: 2 · Full random",
+            [3] = "Monster mode: 3 · Full random",
+        },
+        monsterModeStates = { [1] = "Tier 1 (Replacement)", [2] = "Tier 2 (Full random)", [3] = "Tier 3 (Full random)" },
+        poolNote = "Elite/eye zone randomization applies only in Monster mode 1 (Replacement).",
+        columns = { "Gameplay", "Zone randomization", "Advanced" },
         on = "On",
         off = "Off",
         colon = ": ",
@@ -137,30 +157,54 @@ local function trimLineEnding(line)
     return line:match("^(.-)\r?$")
 end
 
--- Replace a single boolean assignment while preserving indentation, spacing,
--- trailing comments and every unrelated line in the user's config.lua.
+local function normalizeValue(option, value)
+    if option.kind == "choice" then
+        local number = tonumber(value)
+        if number then
+            for _, allowed in ipairs(option.values) do
+                if number == allowed then return allowed end
+            end
+        end
+        return DEFAULTS[option.key]
+    end
+    return value == true
+end
+
+-- Replace a single known option assignment while preserving indentation,
+-- spacing, trailing comments and every unrelated line in config.lua.
 function M.editConfigText(text, key, value)
     if type(text) ~= "string" then return nil, "config text is unavailable" end
-    if type(value) ~= "boolean" then return nil, "option value must be boolean" end
-    if not KNOWN_OPTIONS[key] then return nil, "unknown option: " .. tostring(key) end
-    local literal = value and "true" or "false"
+    local option = KNOWN_OPTIONS[key]
+    if not option then return nil, "unknown option: " .. tostring(key) end
+    local literal
+    if option.kind == "choice" then
+        if type(value) ~= "number" or value ~= math.floor(value) then
+            return nil, "option value must be an integer choice: " .. tostring(key)
+        end
+        local allowed = false
+        for _, choice in ipairs(option.values) do if value == choice then allowed = true end end
+        if not allowed then return nil, "choice out of range: " .. tostring(key) end
+        literal = tostring(value)
+    else
+        if type(value) ~= "boolean" then return nil, "option value must be boolean: " .. tostring(key) end
+        literal = value and "true" or "false"
+    end
     local newline = text:find("\r\n", 1, true) and "\r\n" or "\n"
-    local changed, count = 0, 0
+    local count = 0
     local out = {}
     for lineWithEnding in (text .. newline):gmatch("(.-)" .. newline) do
         local line = trimLineEnding(lineWithEnding)
-        local prefix, oldValue, suffix = line:match("^(%s*" .. key .. "%s*=%s*)(%a+)(.*)$")
-        if prefix and (oldValue == "true" or oldValue == "false") then
+        local prefix, oldValue, suffix = line:match("^(%s*" .. key .. "%s*=%s*)([^,%s}]+)(.*)$")
+        if prefix and oldValue:match("^[%w%.%-]+$") then
             count = count + 1
             line = prefix .. literal .. suffix
-            changed = changed + 1
         end
         out[#out + 1] = line
     end
     -- gmatch over text..newline yields one trailing empty item in addition to
     -- the real final line; drop only that synthetic item.
     if #out > 0 and out[#out] == "" and text:sub(-#newline) == newline then out[#out] = nil end
-    if count > 1 then return nil, "duplicate boolean option: " .. tostring(key) end
+    if count > 1 then return nil, "duplicate option assignment: " .. tostring(key) end
     if count == 0 then
         -- Older config.lua files (for example upgraded from v1.3.14) do not
         -- contain newly introduced switches yet. Add them inside the returned
@@ -187,7 +231,7 @@ local function parseConfig(text)
     if type(supplied) ~= "table" then return nil, "config.lua must return a table" end
     local result = {}
     for _, option in ipairs(OPTIONS) do
-        result[option.key] = supplied[option.key] == true
+        result[option.key] = normalizeValue(option, supplied[option.key])
     end
     return result
 end
@@ -247,6 +291,9 @@ function M.saveOptions(path, current, changes)
 end
 
 local function optionLabel(option, value, strings)
+    if option.kind == "choice" then
+        return strings.monsterModes[value] or tostring(value)
+    end
     return strings.options[option.key] .. strings.colon .. (value and strings.on or strings.off)
 end
 
@@ -293,7 +340,7 @@ function M.start(ctx)
     end
     local ui = api.client(CLIENT_ID)
     local state = {}
-    for _, option in ipairs(OPTIONS) do state[option.key] = ctx.config[option.key] == true end
+    for _, option in ipairs(OPTIONS) do state[option.key] = normalizeValue(option, ctx.config[option.key]) end
     local function log(message) if ctx.debug then ctx.debug("[Options] " .. tostring(message)) end end
     local function warn(message) if ctx.warnOnce then ctx.warnOnce("options-ui", message) end end
     local language, rawLanguage, languageSource = M.detectLanguage()
@@ -302,6 +349,41 @@ function M.start(ctx)
 
     local function buildSettingsPage(menu, canvas, pageScope, close)
         local buttons, statusLabel = {}, nil
+        -- Compact three-column layout. The grouping is presentation-only;
+        -- OPTIONS remains the single source of truth for what can be saved.
+        local members = {
+            { "RandomizeItems", "RandomizeMonsters" },
+            { "SplitElitePools", "SplitEyePools" },
+            { "MonsterRandomMode", "DebugLogging" },
+        }
+        local columns = {}
+        for columnIndex, keys in ipairs(members) do
+            local colIndex = columnIndex
+            local cells = {}
+            cells[#cells + 1] = {
+                create = function(owner) return ui:text(owner, "emphasis", strings.columns[colIndex]) end,
+                slot = function(slot) ui:layout(slot, { padding = { Left = 4, Top = 0, Right = 4, Bottom = 8 } }) end,
+            }
+            for _, key in ipairs(keys) do
+                local option = assert(KNOWN_OPTIONS[key], "unknown options-page key: " .. tostring(key))
+                cells[#cells + 1] = {
+                    id = key,
+                    create = function(owner)
+                        local button = ui:button(owner, optionLabel(option, state[key], strings))
+                        buttons[key] = button
+                        return button
+                    end,
+                    slot = function(slot) ui:layout(slot, { padding = { Left = 0, Top = 3, Right = 0, Bottom = 3 } }) end,
+                }
+            end
+            columns[#columns + 1] = {
+                class = "VerticalBox",
+                children = cells,
+                slot = function(slot)
+                    ui:layout(slot, { fill = 1, padding = { Left = 10, Top = 0, Right = 10, Bottom = 0 } })
+                end,
+            }
+        end
         local rows = {}
         rows[#rows + 1] = {
             create = function(owner) return ui:text(owner, "heading", strings.title) end,
@@ -309,22 +391,16 @@ function M.start(ctx)
         }
         rows[#rows + 1] = {
             create = function(owner) return ui:text(owner, "body", strings.intro) end,
-            slot = function(slot) ui:layout(slot, { padding = { Left = 8, Top = 0, Right = 8, Bottom = 10 } }) end,
+            slot = function(slot) ui:layout(slot, { padding = { Left = 8, Top = 0, Right = 8, Bottom = 6 } }) end,
         }
-        for _, option in ipairs(OPTIONS) do
-            rows[#rows + 1] = {
-                id = option.key,
-                create = function(owner)
-                    local button = ui:button(owner, optionLabel(option, state[option.key], strings))
-                    buttons[option.key] = button
-                    return button
-                end,
-                slot = function(slot) ui:layout(slot, { padding = { Left = 8, Top = 2, Right = 8, Bottom = 2 } }) end,
-            }
-        end
         rows[#rows + 1] = {
-            create = function(owner) return ui:text(owner, "body", " " ) end,
-            slot = function(slot) ui:layout(slot, { padding = { Left = 8, Top = 2, Right = 8, Bottom = 0 } }) end,
+            class = "HorizontalBox",
+            children = columns,
+            slot = function(slot) ui:layout(slot, { padding = { Left = 0, Top = 4, Right = 0, Bottom = 4 } }) end,
+        }
+        rows[#rows + 1] = {
+            create = function(owner) return ui:text(owner, "body", strings.poolNote) end,
+            slot = function(slot) ui:layout(slot, { padding = { Left = 14, Top = 0, Right = 8, Bottom = 8 } }) end,
         }
         rows[#rows + 1] = {
             id = "status",
@@ -335,14 +411,23 @@ function M.start(ctx)
             slot = function(slot) ui:layout(slot, { padding = { Left = 8, Top = 0, Right = 8, Bottom = 8 } }) end,
         }
         rows[#rows + 1] = {
-            id = "resetDefaults",
-            create = function(owner) return ui:button(owner, strings.reset) end,
-            slot = function(slot) ui:layout(slot, { padding = { Left = 8, Top = 2, Right = 8, Bottom = 2 } }) end,
-        }
-        rows[#rows + 1] = {
-            id = "back",
-            create = function(owner) return ui:button(owner, strings.back) end,
-            slot = function(slot) ui:layout(slot, { padding = { Left = 8, Top = 2, Right = 8, Bottom = 2 } }) end,
+            class = "HorizontalBox",
+            children = {
+                {
+                    id = "resetDefaults",
+                    create = function(owner) return ui:button(owner, strings.reset) end,
+                    slot = function(slot)
+                        ui:layout(slot, { fill = 1, padding = { Left = 10, Top = 2, Right = 10, Bottom = 2 } })
+                    end,
+                },
+                {
+                    id = "back",
+                    create = function(owner) return ui:button(owner, strings.back) end,
+                    slot = function(slot)
+                        ui:layout(slot, { fill = 1, padding = { Left = 10, Top = 2, Right = 10, Bottom = 2 } })
+                    end,
+                },
+            },
         }
         local tree, refs = ui:build(menu, {
             class = "Border",
@@ -351,13 +436,13 @@ function M.start(ctx)
             end,
             children = {{
                 class = "VerticalBox",
-                slot = function(slot) ui:layout(slot, { padding = { Left = 48, Top = 24, Right = 48, Bottom = 24 } }) end,
+                slot = function(slot) ui:layout(slot, { padding = { Left = 32, Top = 22, Right = 32, Bottom = 22 } }) end,
                 children = rows,
             }},
         })
         pageScope:keep(ui:mount(canvas, "settings.panel", function() return tree end, function(slot)
             ui:layout(slot, {
-                anchors = { Minimum = { X = 0.20, Y = 0.025 }, Maximum = { X = 0.80, Y = 0.98 } },
+                anchors = { Minimum = { X = 0.12, Y = 0.17 }, Maximum = { X = 0.88, Y = 0.83 } },
                 offsets = { Left = 0, Top = 0, Right = 0, Bottom = 0 },
                 alignment = { X = 0, Y = 0 },
             })
@@ -381,11 +466,28 @@ function M.start(ctx)
         for _, option in ipairs(OPTIONS) do
             local button = buttons[option.key]
             pageScope:keep(ui:onActivate(button, function()
-                local requested = not state[option.key]
+                local requested
+                if option.kind == "choice" then
+                    requested = option.values[1]
+                    for index, value in ipairs(option.values) do
+                        if state[option.key] == value then
+                            requested = option.values[(index % #option.values) + 1]
+                            break
+                        end
+                    end
+                else
+                    requested = not state[option.key]
+                end
                 local ok, err = M.saveOptions(ctx.configPath, state, { [option.key] = requested })
                 if ok then
                     refreshRows()
-                    setStatus(strings.saved(strings.options[option.key], requested and strings.on or strings.off))
+                    local stateText
+                    if option.kind == "choice" then
+                        stateText = strings.monsterModeStates[requested] or tostring(requested)
+                    else
+                        stateText = requested and strings.on or strings.off
+                    end
+                    setStatus(strings.saved(strings.options[option.key], stateText))
                     log("saved " .. option.key .. "=" .. tostring(requested))
                 else
                     setStatus(strings.saveFailed .. tostring(err))
