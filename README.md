@@ -4,12 +4,12 @@
 
 **《Queen's Domain》随机化 Mod 的实验分支 —— 新的随机规则，新的设置界面。**
 
-[![测试版](https://img.shields.io/badge/测试版-v1.4.0--ui--exp.5-f59e0b?style=for-the-badge)](QDRandomizer-1.4.0-ui-exp.7.zip)
+[![测试版](https://img.shields.io/badge/测试版-v1.4.0--ui--exp.5-f59e0b?style=for-the-badge)](QDRandomizer-1.4.0-ui-exp.8.zip)
 [![基于正式版](https://img.shields.io/badge/基于-v1.3.14-6d28d9?style=for-the-badge)](https://github.com/SunknightCzy/QDRandomizer/tree/main)
 [![数据版本](https://img.shields.io/badge/数据版本-12-0ea5e9?style=for-the-badge)](#-说明)
 [![必需依赖](https://img.shields.io/badge/必需依赖-Vanilla%20UI%20Library%201.0.4-dc2626?style=for-the-badge)](#-安装测试版)
 
-### [⬇️ 下载测试版 v1.4.0-ui-exp.7](QDRandomizer-1.4.0-ui-exp.7.zip) · [📘 完整技术说明](docs/DETAILS.md) · [🏠 正式版](https://github.com/SunknightCzy/QDRandomizer/tree/main)
+### [⬇️ 下载测试版 v1.4.0-ui-exp.8](QDRandomizer-1.4.0-ui-exp.8.zip) · [📘 完整技术说明](docs/DETAILS.md) · [🏠 正式版](https://github.com/SunknightCzy/QDRandomizer/tree/main)
 
 </div>
 
@@ -27,7 +27,7 @@
 | 🎮 Queen's Domain | Steam / UE4.27 | 游戏本体 |
 | ⚙️ UE4SS | 4.0.0+（含 Lua） | 运行 Mod 的基础框架 |
 | 🎨 **Vanilla UI Library** | **1.0.4** | **测试版必需依赖**；提供游戏原生风格的 ESC 设置界面。从 [Nexus Mods #118](https://www.nexusmods.com/queensdomain/mods/118) 下载 |
-| 🎲 QDRandomizer 测试版 | v1.4.0-ui-exp.7 | [下载压缩包](QDRandomizer-1.4.0-ui-exp.7.zip) |
+| 🎲 QDRandomizer 测试版 | v1.4.0-ui-exp.8 | [下载压缩包](QDRandomizer-1.4.0-ui-exp.8.zip) |
 
 ## 📥 安装测试版
 
@@ -39,7 +39,7 @@
      ...\QueensDomain\Binaries\Win64\ue4ss\Mods\VanillaUILibrary
      ```
    - 确认 `VanillaUILibrary` 内的 `enabled.txt` 存在，然后重启游戏。
-3. 下载 [QDRandomizer 测试版](QDRandomizer-1.4.0-ui-exp.7.zip)，将压缩包内的 `QDRandomizer` 文件夹解压到：
+3. 下载 [QDRandomizer 测试版](QDRandomizer-1.4.0-ui-exp.8.zip)，将压缩包内的 `QDRandomizer` 文件夹解压到：
    ```text
    ...\QueensDomain\Binaries\Win64\ue4ss\Mods\QDRandomizer
    ```
@@ -47,7 +47,7 @@
 5. 检查日志中出现以下内容：
    ```text
    [VanillaUILibrary] API 1 ready (release 1.0.4)
-   [QDRandomizer] Loaded v1.4.0-ui-exp.7 (data 12)
+   [QDRandomizer] Loaded v1.4.0-ui-exp.8 (data 12)
    ```
 
 <details>

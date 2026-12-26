@@ -473,10 +473,15 @@ function M.start(ctx)
                     create = function(owner)
                         local caption
                         if isMonsterChoice then
-                            caption = strings.monsterStates[state.MONSTER_RANDOMIZATION_KEY]
+                            caption = strings.monsterStates[state[M.MONSTER_RANDOMIZATION_KEY]]
                         else
                             caption = optionLabel(option, state[key], strings)
                         end
+                        -- ui:button ultimately passes this to native FText
+                        -- code. A missing caption must fail as a catchable Lua
+                        -- error, never as a nil native string dereference.
+                        assert(type(caption) == "string" and caption ~= "",
+                            "missing options-page caption for " .. tostring(key))
                         local button = ui:button(owner, caption)
                         buttons[key] = button
                         return button
