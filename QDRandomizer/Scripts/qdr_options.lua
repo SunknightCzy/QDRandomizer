@@ -38,26 +38,27 @@ M.OPTIONS = OPTIONS
 M.DEFAULTS = DEFAULTS
 
 -- The UI merges the legacy RandomizeMonsters boolean and MonsterRandomMode
--- tier into one four-state cycle: 0 Off, 1 Replacement, 2 Full random II,
--- 3 Full random III. Both underlying config keys stay supported so existing
--- configs and the runtime in main.lua keep working without migration.
+-- tier into one three-state cycle: 0 Off, 1 Replacement, 2 Full random.
+-- Both underlying config keys stay supported so existing configs and the
+-- runtime in main.lua keep working without migration. The old experimental
+-- tier 3 is identical to tier 2 and is treated as that single Full random.
 M.MONSTER_RANDOMIZATION_KEY = "MonsterRandomization"
 function M.monsterRandomState(values)
     if not values or values.RandomizeMonsters ~= true then return 0 end
     local mode = tonumber(values.MonsterRandomMode) or 1
-    if mode == 2 then return 2 end
-    if mode == 3 then return 3 end
+    if mode == 2 or mode == 3 then return 2 end
     return 1
 end
 function M.nextMonsterRandomState(currentState)
     currentState = tonumber(currentState) or 0
     if currentState == 1 then return 2 end
-    if currentState == 2 then return 3 end
-    if currentState == 3 then return 0 end
+    if currentState >= 2 then return 0 end
     return 1
 end
 function M.changesForMonsterRandomState(requestedState)
     requestedState = tonumber(requestedState) or 0
+    if requestedState >= 2 then requestedState = 2 end
+    if requestedState < 0 then requestedState = 0 end
     return {
         RandomizeMonsters = requestedState ~= 0,
         MonsterRandomMode = requestedState == 0 and 1 or requestedState,
@@ -87,10 +88,9 @@ local STRINGS = {
         monsterStates = {
             [0] = "怪物随机：关闭",
             [1] = "怪物随机：替换",
-            [2] = "怪物随机：全随机 II",
-            [3] = "怪物随机：全随机 III",
+            [2] = "怪物随机：全随机",
         },
-        monsterStateTexts = { [0] = "关闭", [1] = "替换", [2] = "全随机 II", [3] = "全随机 III" },
+        monsterStateTexts = { [0] = "关闭", [1] = "替换", [2] = "全随机" },
         columns = { "玩法", "分区随机化（仅替换模式）" },
         ease = {
             title = "更简单的体验",
@@ -135,10 +135,9 @@ local STRINGS = {
         monsterStates = {
             [0] = "Monster random: Off",
             [1] = "Monster random: Replacement",
-            [2] = "Monster random: Full random II",
-            [3] = "Monster random: Full random III",
+            [2] = "Monster random: Full random",
         },
-        monsterStateTexts = { [0] = "Off", [1] = "Replacement", [2] = "Full random II", [3] = "Full random III" },
+        monsterStateTexts = { [0] = "Off", [1] = "Replacement", [2] = "Full random" },
         columns = { "Gameplay", "Zone randomization (Replacement mode)" },
         ease = {
             title = "Easier Experience",
@@ -445,6 +444,141 @@ function M.start(ctx)
 
     local function buildSettingsPage(menu, canvas, pageScope, close)
         local buttons, statusLabel, masterButton = {}, nil, nil
+        -- Custom flat button family. The native FS_Button remains underneath
+        -- for focus, sounds and activation, but its large carved-stone face is
+        -- replaced by two quiet strokes: a thin semantic outline and a dark
+        -- inset fill. All roles share the same geometry and typography.
+        local skins, skinsByAddress = {}, {}
+        local skinHovered, skinFocused = {}, {}
+        local skinWarned = false
+
+        local function blendColor(from, to, amount)
+            return {
+                R = from.R + (to.R - from.R) * amount,
+                G = from.G + (to.G - from.G) * amount,
+                B = from.B + (to.B - from.B) * amount,
+                A = 1,
+            }
+        end
+        local function skinPalette(kind, enabled)
+            if kind == "primary" then
+                -- Warm amber marks the one-click action for the whole group.
+                local border = { R = 0.84, G = 0.63, B = 0.31, A = 1 }
+                local fill = { R = 0.155, G = 0.105, B = 0.052, A = 1 }
+                if enabled then fill = blendColor(fill, border, 0.18) end
+                return border, fill
+            elseif kind == "toggle" then
+                -- Active switches get a cool jade tint; inactive remain slate.
+                if enabled then
+                    return { R = 0.22, G = 0.69, B = 0.63, A = 1 },
+                        { R = 0.055, G = 0.155, B = 0.17, A = 1 }
+                end
+                return { R = 0.25, G = 0.35, B = 0.39, A = 1 },
+                    { R = 0.060, G = 0.085, B = 0.105, A = 1 }
+            end
+            -- Utility / navigation: neutral steel-blue.
+            return { R = 0.33, G = 0.44, B = 0.48, A = 1 },
+                { R = 0.065, G = 0.095, B = 0.12, A = 1 }
+        end
+        local function skinEnabled(key)
+            if key == M.MONSTER_RANDOMIZATION_KEY then return state[key] ~= 0 end
+            if key == "easeMaster" then return Ease.allEnabled(state) end
+            if state[key] ~= nil then return state[key] == true end
+            return false
+        end
+        local function repaintSkin(key)
+            local skin = skins[key]
+            if not skin then return end
+            local ok = pcall(function()
+                if not skin.outer:IsValid() then return end
+                local border, fill = skinPalette(skin.kind, skinEnabled(key))
+                local hovered = skinHovered[skin.address] == true
+                local focused = skinFocused[skin.address] == true
+                if focused then
+                    border = { R = 0.98, G = 0.84, B = 0.52, A = 1 }
+                    fill = blendColor(fill, border, 0.12)
+                elseif hovered then
+                    border = blendColor(border, { R = 1, G = 1, B = 1 }, 0.28)
+                    fill = blendColor(fill, border, 0.10)
+                end
+                skin.outer:SetBrushColor(border)
+                skin.inner:SetBrushColor(fill)
+                if skin.label:IsValid() then
+                    local ink = { R = 0.95, G = 0.97, B = 0.96, A = 1 }
+                    if skin.kind == "toggle" and not skinEnabled(key) then
+                        ink = { R = 0.81, G = 0.87, B = 0.89, A = 1 }
+                    end
+                    skin.label:SetColorAndOpacity({ SpecifiedColor = ink, ColorUseRule = 0 })
+                end
+            end)
+            if not ok and not skinWarned and ctx.warnOnce then
+                skinWarned = true
+                ctx.warnOnce("options-skin-paint", "Could not paint a custom options button")
+            end
+        end
+        local function setButtonCaption(key, button, text)
+            local ok, err = pcall(function() button.name = FText(text) end)
+            if not ok then err = "name: " .. tostring(err) end
+            local skin = skins[key]
+            local label = skin and skin.label
+            if label and label:IsValid() then
+                local textOK, textErr = pcall(function() label:SetText(FText(text)) end)
+                if not textOK then err = "label: " .. tostring(textErr) end
+                pcall(function() label:SetVisibility(3) end)
+            elseif button.Label and button.Label:IsValid() then
+                local textOK, textErr = pcall(function() button.Label:SetText(FText(text)) end)
+                if not textOK then err = "native label: " .. tostring(textErr) end
+            end
+            repaintSkin(key)
+            return ok, err
+        end
+        local function makeButton(owner, key, caption, kind)
+            local button = ui:button(owner, caption)
+            buttons[key] = button
+            local ok, err = pcall(function()
+                local fs = assert(button.FS_Button, "missing native FS_Button face")
+                local sub = assert(fs.Subcontent, "missing native Subcontent slot")
+                local sample = assert(button.Label, "missing native button label")
+                local label = assert(ui:label(owner, sample, caption), "could not clone button label")
+                local inner = assert(ui:native(owner, "Border"), "could not allocate button fill")
+                inner:SetPadding({ Left = 20, Top = 8, Right = 20, Bottom = 8 })
+                inner:SetHorizontalAlignment(2)
+                inner:SetVerticalAlignment(2)
+                inner:SetContent(label)
+                local outer = assert(ui:native(owner, "Border"), "could not allocate button outline")
+                outer:SetPadding({ Left = 2, Top = 2, Right = 2, Bottom = 2 })
+                outer:SetHorizontalAlignment(0)
+                outer:SetVerticalAlignment(0)
+                outer:SetContent(inner)
+                -- Swap only the visual face. The CommonButton/FS_Button still
+                -- owns focus, confirm/click events, sounds and enabled state.
+                sub:SetContent(outer)
+                pcall(function() sample:SetRenderOpacity(0) end)
+                if button.Highlight and button.Highlight:IsValid() then
+                    button.Highlight:SetVisibility(1)
+                end
+                -- The stock Options wrapper starts with its FS_Button faded
+                -- out and paints a heavy UIArea stone frame behind it. Show
+                -- the native button (so our face is renderable) and fade only
+                -- that stock frame, leaving its layout/hit geometry intact.
+                fs:SetRenderOpacity(1)
+                local stockArea = ui:find(button, "UIArea")
+                if stockArea and stockArea:IsValid() then stockArea:SetRenderOpacity(0) end
+                local address = fs:GetAddress()
+                skins[key] = {
+                    key = key, kind = kind or "neutral", address = address,
+                    button = button, label = label, inner = inner, outer = outer,
+                }
+                skinsByAddress[address] = skins[key]
+            end)
+            if not ok then
+                log("custom button skin unavailable for " .. tostring(key) .. ": " .. tostring(err))
+                if ctx.warnOnce then ctx.warnOnce("options-skin", "Custom button skin fallback: " .. tostring(err)) end
+            else
+                repaintSkin(key)
+            end
+            return button
+        end
         -- Two fixed-width option columns. Diagnostic logging is a compact
         -- utility action in the page header instead of a third column. The
         -- zone column keeps its space when hidden so the visible columns never
@@ -481,9 +615,7 @@ function M.start(ctx)
                         -- error, never as a nil native string dereference.
                         assert(type(caption) == "string" and caption ~= "",
                             "missing options-page caption for " .. tostring(key))
-                        local button = ui:button(owner, caption)
-                        buttons[key] = button
-                        return button
+                        return makeButton(owner, key, caption, "toggle")
                     end,
                     slot = function(slot) ui:layout(slot, { padding = { Left = 0, Top = 3, Right = 0, Bottom = 3 } }) end,
                 }
@@ -539,7 +671,7 @@ function M.start(ctx)
                 {
                     id = "easeMaster",
                     create = function(owner)
-                        masterButton = ui:button(owner, easeMasterLabel())
+                        masterButton = makeButton(owner, "easeMaster", easeMasterLabel(), "primary")
                         return masterButton
                     end,
                     slot = function(slot)
@@ -556,9 +688,7 @@ function M.start(ctx)
                     {
                         id = key,
                         create = function(owner)
-                            local button = ui:button(owner, optionLabel(option, state[key], strings))
-                            buttons[key] = button
-                            return button
+                            return makeButton(owner, key, optionLabel(option, state[key], strings), "toggle")
                         end,
                         slot = function(slot)
                             ui:layout(slot, {
@@ -618,9 +748,7 @@ function M.start(ctx)
                         local option = assert(KNOWN_OPTIONS.DebugLogging, "missing diagnostic logging option")
                         local caption = optionLabel(option, state.DebugLogging, strings)
                         assert(type(caption) == "string" and caption ~= "", "missing diagnostic logging caption")
-                        local button = ui:button(owner, caption)
-                        buttons.DebugLogging = button
-                        return button
+                        return makeButton(owner, "DebugLogging", caption, "toggle")
                     end,
                     slot = function(slot)
                         ui:layout(slot, { fill = 0.27, vAlign = 2, padding = { Left = 12, Top = 0, Right = 0, Bottom = 0 } })
@@ -663,14 +791,14 @@ function M.start(ctx)
             children = {
                 {
                     id = "resetDefaults",
-                    create = function(owner) return ui:button(owner, strings.reset) end,
+                    create = function(owner) return makeButton(owner, "resetDefaults", strings.reset, "neutral") end,
                     slot = function(slot)
                         ui:layout(slot, { fill = 1, padding = { Left = 10, Top = 2, Right = 10, Bottom = 2 } })
                     end,
                 },
                 {
                     id = "back",
-                    create = function(owner) return ui:button(owner, strings.back) end,
+                    create = function(owner) return makeButton(owner, "back", strings.back, "neutral") end,
                     slot = function(slot)
                         ui:layout(slot, { fill = 1, padding = { Left = 10, Top = 2, Right = 10, Bottom = 2 } })
                     end,
@@ -696,9 +824,34 @@ function M.start(ctx)
             })
         end))
 
+        -- Repaint our own hover/focus feedback from the native button events.
+        -- The activation/watch machinery still lives on the original
+        -- FS_Button; only the decorative content inside it has been replaced.
+        if ui.watch then
+            local skinEvents = {
+                { "BP_OnHovered", "hover", true },
+                { "BP_OnUnhovered", "hover", false },
+                { "OnAddedToFocusPath", "focus", true },
+                { "OnRemovedFromFocusPath", "focus", false },
+            }
+            for _, event in ipairs(skinEvents) do
+                local okWatch, watcher = pcall(function()
+                    return ui:watch("/Game/UI/UI_Style/FS_Button.FS_Button_C:" .. event[1], function(ref)
+                        local address = ref:get():GetAddress()
+                        local skin = skinsByAddress[address]
+                        if not skin then return end
+                        local target = event[2] == "hover" and skinHovered or skinFocused
+                        if event[3] then target[address] = true else target[address] = nil end
+                        repaintSkin(skin.key)
+                    end, true)
+                end)
+                if okWatch and watcher then pageScope:keep(watcher) end
+            end
+        end
+
         local function refreshColumnVisibility()
             -- Zone controls only affect Replacement mode. Hide their entire
-            -- column while monsters are Off or in either Full-random tier.
+            -- column while monsters are Off or in the Full-random mode.
             -- Visibility 2 (Hidden) keeps the column's layout space, unlike 1
             -- (Collapsed), so the gameplay buttons never change width when
             -- this column appears or disappears.
@@ -713,20 +866,17 @@ function M.start(ctx)
                 local button = buttons[option.key]
                 if button and button:IsValid() then
                     local text = optionLabel(option, state[option.key], strings)
-                    pcall(function() button.name = FText(text) end)
-                    pcall(function() button.Label:SetText(FText(text)) end)
+                    setButtonCaption(option.key, button, text)
                 end
             end
             local monsterButton = buttons[M.MONSTER_RANDOMIZATION_KEY]
             if monsterButton and monsterButton:IsValid() then
                 local text = strings.monsterStates[state[M.MONSTER_RANDOMIZATION_KEY]]
-                pcall(function() monsterButton.name = FText(text) end)
-                pcall(function() monsterButton.Label:SetText(FText(text)) end)
+                setButtonCaption(M.MONSTER_RANDOMIZATION_KEY, monsterButton, text)
             end
             if masterButton and masterButton:IsValid() then
                 local text = easeMasterLabel()
-                pcall(function() masterButton.name = FText(text) end)
-                pcall(function() masterButton.Label:SetText(FText(text)) end)
+                setButtonCaption("easeMaster", masterButton, text)
             end
             refreshColumnVisibility()
         end

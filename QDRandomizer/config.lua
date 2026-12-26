@@ -9,9 +9,11 @@ return {
     RandomizeItems = true,
     -- In the ESC settings page the RandomizeMonsters switch and
     -- MonsterRandomMode below are merged into one cycle:
-    --   怪物随机：关闭 / 替换 / 全随机 II / 全随机 III
-    -- RandomizeMonsters=false means Off; when true, mode 1/2/3 selects the
-    -- other three states. Both keys are kept for compatibility.
+    --   怪物随机：关闭 / 替换 / 全随机
+    -- RandomizeMonsters=false means Off; when true, mode 1 is Replacement
+    -- and mode 2 is the single Full random mode. Older configs with mode 3
+    -- are still accepted as an alias of Full random. Both keys are kept for
+    -- compatibility.
     RandomizeMonsters = true,
 
     -- Optional finer randomizer pools for the next newly generated layout.
