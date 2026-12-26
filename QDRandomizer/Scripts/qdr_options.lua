@@ -16,6 +16,9 @@ local OPTIONS = {
     { key = "SplitEyePools" },
     { key = "MonsterRandomMode", kind = "choice", values = { 1, 2, 3 }, advanced = true },
     { key = "DebugLogging", advanced = true },
+    { key = "EaseBeltBasicDagger", ease = true },
+    { key = "EaseEnergyBatteryShop", ease = true },
+    { key = "EaseShopTrident", ease = true },
 }
 local DEFAULTS = {
     RandomizeItems = true,
@@ -24,11 +27,15 @@ local DEFAULTS = {
     SplitEyePools = false,
     MonsterRandomMode = 1,
     DebugLogging = false,
+    EaseBeltBasicDagger = false,
+    EaseEnergyBatteryShop = false,
+    EaseShopTrident = false,
 }
 local KNOWN_OPTIONS = {}
 for _, option in ipairs(OPTIONS) do KNOWN_OPTIONS[option.key] = option end
 
 M.OPTIONS = OPTIONS
+M.DEFAULTS = DEFAULTS
 
 -- Player-facing UI strings. The Chinese mod name is intentionally "随机MOD";
 -- the English presentation keeps the original QDRandomizer name. The game's
@@ -45,6 +52,9 @@ local STRINGS = {
             SplitEyePools = "眼类分区随机化",
             MonsterRandomMode = "怪物随机模式",
             DebugLogging = "诊断日志（高级）",
+            EaseBeltBasicDagger = "匕首腰带保底",
+            EaseEnergyBatteryShop = "能量武器解锁电池",
+            EaseShopTrident = "商店保底三叉戟",
         },
         monsterModes = {
             [1] = "怪物模式：1 · 替换",
@@ -54,6 +64,19 @@ local STRINGS = {
         monsterModeStates = { [1] = "档位1（替换）", [2] = "档位2（全随机）", [3] = "档位3（全随机）" },
         poolNote = "精英/眼类分区随机只在怪物模式1（替换）下生效。",
         columns = { "玩法", "分区随机化", "高级" },
+        ease = {
+            title = "更简单的体验",
+            intro = "防卡关辅助 · 默认全部关闭，可按需单独开启或一键切换。",
+            enableAll = "一键全部开启",
+            disableAll = "一键全部关闭",
+            allOn = "全部开启",
+            allOff = "全部关闭",
+            notes = {
+                EaseBeltBasicDagger = "匕首腰带的三件投掷物中，至少 1 件固定为初始投掷匕首。",
+                EaseEnergyBatteryShop = "捡到任意能量武器后，商店提前出售小型能量电池。",
+                EaseShopTrident = "将一把在售武器与三叉戟交换位置；商店必定有 1 把三叉戟。",
+            },
+        },
         on = "开启",
         off = "关闭",
         colon = "：",
@@ -76,6 +99,9 @@ local STRINGS = {
             SplitEyePools = "Eye zone randomization",
             MonsterRandomMode = "Monster randomization mode",
             DebugLogging = "Diagnostic logging",
+            EaseBeltBasicDagger = "Belt dagger safety net",
+            EaseEnergyBatteryShop = "Battery shop unlock",
+            EaseShopTrident = "Guaranteed shop Trident",
         },
         monsterModes = {
             [1] = "Monster mode: 1 · Replacement",
@@ -85,6 +111,19 @@ local STRINGS = {
         monsterModeStates = { [1] = "Tier 1 (Replacement)", [2] = "Tier 2 (Full random)", [3] = "Tier 3 (Full random)" },
         poolNote = "Elite/eye zone randomization applies only in Monster mode 1 (Replacement).",
         columns = { "Gameplay", "Zone randomization", "Advanced" },
+        ease = {
+            title = "Easier Experience",
+            intro = "Optional anti-softlock assists. All off by default; enable one, several, or all.",
+            enableAll = "Enable all three",
+            disableAll = "Disable all three",
+            allOn = "All enabled",
+            allOff = "All disabled",
+            notes = {
+                EaseBeltBasicDagger = "At least one of the Dagger Belt's three throws is always the original Throwing Dagger.",
+                EaseEnergyBatteryShop = "After you obtain any energy weapon, the shop sells Small Energy Cells early.",
+                EaseShopTrident = "Swaps one shop weapon with the Trident; the shop always has exactly one.",
+            },
+        },
         on = "On",
         off = "Off",
         colon = ": ",
@@ -322,6 +361,12 @@ function M.start(ctx)
     if M._started then return true end
     assert(type(ctx) == "table" and type(ctx.configPath) == "string", "missing options context")
     assert(type(ctx.scriptsDir) == "string", "missing Scripts directory")
+    local Ease = ctx.ease
+    if type(Ease) ~= "table" then
+        local okEase, loadedEase = pcall(dofile, ctx.scriptsDir .. "qdr_ease.lua")
+        if okEase then Ease = loadedEase end
+    end
+    assert(type(Ease) == "table" and type(Ease.OPTION_KEYS) == "table", "missing ease option metadata")
     local apiPath = ctx.scriptsDir .. "../../VanillaUILibrary/Scripts/api.lua"
     local api, loadErr = dofile(apiPath)
     if type(api) ~= "table" or type(api.client) ~= "function" then
@@ -369,7 +414,7 @@ function M.start(ctx)
     log("language " .. tostring(rawLanguage) .. " (" .. tostring(languageSource) .. ") -> " .. language)
 
     local function buildSettingsPage(menu, canvas, pageScope, close)
-        local buttons, statusLabel = {}, nil
+        local buttons, statusLabel, masterButton = {}, nil, nil
         -- Compact three-column layout. The grouping is presentation-only;
         -- OPTIONS remains the single source of truth for what can be saved.
         local members = {
@@ -407,24 +452,122 @@ function M.start(ctx)
                 end,
             }
         end
+
+        local function easeMasterLabel()
+            local allOn = true
+            for _, key in ipairs(Ease.OPTION_KEYS) do
+                if state[key] ~= true then allOn = false; break end
+            end
+            return allOn and strings.ease.disableAll or strings.ease.enableAll
+        end
+        -- Dedicated full-width assist strip below the regular option columns.
+        -- A compact title row holds the one-click master action; each option is
+        -- a short button with a plain-language note alongside it.
+        local easeRows = {}
+        easeRows[#easeRows + 1] = {
+            class = "HorizontalBox",
+            children = {
+                {
+                    class = "VerticalBox",
+                    slot = function(slot)
+                        ui:layout(slot, { fill = 1, vAlign = 2, padding = { Left = 2, Top = 0, Right = 10, Bottom = 0 } })
+                    end,
+                    children = {
+                        {
+                            create = function(owner) return ui:text(owner, "emphasis", strings.ease.title) end,
+                            slot = function(slot)
+                                ui:layout(slot, { padding = { Left = 0, Top = 0, Right = 0, Bottom = 0 } })
+                            end,
+                        },
+                        {
+                            create = function(owner) return ui:text(owner, "body", strings.ease.intro) end,
+                            slot = function(slot)
+                                ui:layout(slot, { padding = { Left = 0, Top = 0, Right = 0, Bottom = 0 } })
+                            end,
+                        },
+                    },
+                },
+                {
+                    id = "easeMaster",
+                    create = function(owner)
+                        masterButton = ui:button(owner, easeMasterLabel())
+                        return masterButton
+                    end,
+                    slot = function(slot)
+                        ui:layout(slot, { fill = 0.32, padding = { Left = 4, Top = 0, Right = 0, Bottom = 0 } })
+                    end,
+                },
+            },
+        }
+        for _, key in ipairs(Ease.OPTION_KEYS) do
+            local option = assert(KNOWN_OPTIONS[key], "unknown ease option key: " .. tostring(key))
+            easeRows[#easeRows + 1] = {
+                class = "HorizontalBox",
+                children = {
+                    {
+                        id = key,
+                        create = function(owner)
+                            local button = ui:button(owner, optionLabel(option, state[key], strings))
+                            buttons[key] = button
+                            return button
+                        end,
+                        slot = function(slot)
+                            ui:layout(slot, {
+                                fill = 0.54, vAlign = 2,
+                                padding = { Left = 0, Top = 1, Right = 10, Bottom = 1 },
+                            })
+                        end,
+                    },
+                    {
+                        create = function(owner)
+                            local note = ui:text(owner, "body", strings.ease.notes[key])
+                            pcall(function() note:SetAutoWrapText(true) end)
+                            return note
+                        end,
+                        slot = function(slot)
+                            ui:layout(slot, {
+                                fill = 1, vAlign = 2,
+                                padding = { Left = 4, Top = 0, Right = 2, Bottom = 0 },
+                            })
+                        end,
+                    },
+                },
+            }
+        end
         local rows = {}
         rows[#rows + 1] = {
             create = function(owner) return ui:text(owner, "heading", strings.title) end,
-            slot = function(slot) ui:layout(slot, { padding = { Left = 8, Top = 0, Right = 8, Bottom = 8 } }) end,
+            slot = function(slot) ui:layout(slot, { padding = { Left = 8, Top = 0, Right = 8, Bottom = 6 } }) end,
         }
         rows[#rows + 1] = {
             create = function(owner) return ui:text(owner, "body", strings.intro) end,
-            slot = function(slot) ui:layout(slot, { padding = { Left = 8, Top = 0, Right = 8, Bottom = 6 } }) end,
+            slot = function(slot) ui:layout(slot, { padding = { Left = 8, Top = 0, Right = 8, Bottom = 4 } }) end,
         }
         rows[#rows + 1] = {
             class = "HorizontalBox",
             children = columns,
-            slot = function(slot) ui:layout(slot, { padding = { Left = 0, Top = 4, Right = 0, Bottom = 4 } }) end,
+            slot = function(slot) ui:layout(slot, { padding = { Left = 0, Top = 2, Right = 0, Bottom = 2 } }) end,
         }
         rows[#rows + 1] = {
             id = "poolNote",
             create = function(owner) return ui:text(owner, "body", strings.poolNote) end,
-            slot = function(slot) ui:layout(slot, { padding = { Left = 14, Top = 0, Right = 8, Bottom = 8 } }) end,
+            slot = function(slot) ui:layout(slot, { padding = { Left = 14, Top = 0, Right = 8, Bottom = 6 } }) end,
+        }
+        rows[#rows + 1] = {
+            class = "Border",
+            setup = function(widget)
+                widget:SetBrushColor({ R = 0.065, G = 0.085, B = 0.10, A = 0.94 })
+            end,
+            children = {{
+                class = "VerticalBox",
+                slot = function(slot)
+                    ui:layout(slot, { padding = { Left = 18, Top = 6, Right = 18, Bottom = 6 } })
+                end,
+                children = easeRows,
+            }},
+            slot = function(slot)
+                ui:layout(slot, { padding = { Left = 4, Top = 2, Right = 4, Bottom = 6 } })
+            end,
         }
         rows[#rows + 1] = {
             id = "status",
@@ -432,7 +575,7 @@ function M.start(ctx)
                 statusLabel = ui:text(owner, "body", strings.statusCurrent)
                 return statusLabel
             end,
-            slot = function(slot) ui:layout(slot, { padding = { Left = 8, Top = 0, Right = 8, Bottom = 8 } }) end,
+            slot = function(slot) ui:layout(slot, { padding = { Left = 8, Top = 0, Right = 8, Bottom = 6 } }) end,
         }
         rows[#rows + 1] = {
             class = "HorizontalBox",
@@ -460,13 +603,13 @@ function M.start(ctx)
             end,
             children = {{
                 class = "VerticalBox",
-                slot = function(slot) ui:layout(slot, { padding = { Left = 32, Top = 22, Right = 32, Bottom = 22 } }) end,
+                slot = function(slot) ui:layout(slot, { padding = { Left = 30, Top = 12, Right = 30, Bottom = 12 } }) end,
                 children = rows,
             }},
         })
         pageScope:keep(ui:mount(canvas, "settings.panel", function() return tree end, function(slot)
             ui:layout(slot, {
-                anchors = { Minimum = { X = 0.10, Y = 0.17 }, Maximum = { X = 0.90, Y = 0.83 } },
+                anchors = { Minimum = { X = 0.075, Y = 0.03 }, Maximum = { X = 0.925, Y = 0.97 } },
                 offsets = { Left = 0, Top = 0, Right = 0, Bottom = 0 },
                 alignment = { X = 0, Y = 0 },
             })
@@ -494,6 +637,11 @@ function M.start(ctx)
                     pcall(function() button.name = FText(text) end)
                     pcall(function() button.Label:SetText(FText(text)) end)
                 end
+            end
+            if masterButton and masterButton:IsValid() then
+                local text = easeMasterLabel()
+                pcall(function() masterButton.name = FText(text) end)
+                pcall(function() masterButton.Label:SetText(FText(text)) end)
             end
             refreshColumnVisibility()
         end
@@ -535,6 +683,20 @@ function M.start(ctx)
                 end
             end, { optionsMenu = menu }))
         end
+        pageScope:keep(ui:onActivate(masterButton, function()
+            local requested = not Ease.allEnabled(state)
+            local changes = {}
+            for _, key in ipairs(Ease.OPTION_KEYS) do changes[key] = requested end
+            local ok, err = M.saveOptions(ctx.configPath, state, changes)
+            if ok then
+                refreshRows()
+                setStatus(strings.saved(strings.ease.title, requested and strings.ease.allOn or strings.ease.allOff))
+                log("saved Easier Experience all=" .. tostring(requested))
+            else
+                setStatus(strings.saveFailed .. tostring(err))
+                if ctx.warnOnce then ctx.warnOnce("options-ease-save", "Could not save Easier Experience: " .. tostring(err)) end
+            end
+        end, { optionsMenu = menu }))
         local resetButton = refs.resetDefaults
         pageScope:keep(ui:onActivate(resetButton, function()
             local ok, err = M.saveOptions(ctx.configPath, state, DEFAULTS)

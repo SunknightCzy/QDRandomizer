@@ -30,6 +30,9 @@ local DEFAULT_CONFIG = {
     SplitElitePools = false,
     SplitEyePools = false,
     MonsterRandomMode = 1,
+    EaseBeltBasicDagger = false,
+    EaseEnergyBatteryShop = false,
+    EaseShopTrident = false,
     DebugLogging = false,
     WriteLayoutFiles = true,
     ConsoleCommands = true,
@@ -55,7 +58,9 @@ do
                     end
                 elseif key == "RandomizeItems" or key == "RandomizeMonsters" or key == "DebugLogging"
                     or key == "WriteLayoutFiles" or key == "ConsoleCommands"
-                    or key == "SplitElitePools" or key == "SplitEyePools" then
+                    or key == "SplitElitePools" or key == "SplitEyePools"
+                    or key == "EaseBeltBasicDagger" or key == "EaseEnergyBatteryShop"
+                    or key == "EaseShopTrident" then
                     config[key] = value == true
                 end
             end
@@ -94,7 +99,7 @@ local function warnOnce(tag, message)
 end
 
 for _, key in pairs({ "RandomizeItems", "RandomizeMonsters", "DebugLogging", "WriteLayoutFiles", "ConsoleCommands",
-    "SplitElitePools", "SplitEyePools" }) do
+    "SplitElitePools", "SplitEyePools", "EaseBeltBasicDagger", "EaseEnergyBatteryShop", "EaseShopTrident" }) do
     if type(config[key]) ~= "boolean" then
         config[key] = DEFAULT_CONFIG[key]
     end
@@ -127,10 +132,11 @@ end
 local RNG, rngErr = loadLuaModule("qdr_rng.lua")
 local Layout, layoutErr = loadLuaModule("qdr_layout.lua")
 local Visual, visualErr = loadLuaModule("qdr_visual.lua")
+local Ease, easeErr = loadLuaModule("qdr_ease.lua")
 local data, dataErr = loadLuaModule("qdr_data.lua", {})
-if not RNG or not Layout or not Visual or not data then
+if not RNG or not Layout or not Visual or not Ease or not data then
     say("Could not load QDRandomizer modules: "
-        .. tostring(rngErr or layoutErr or visualErr or dataErr))
+        .. tostring(rngErr or layoutErr or visualErr or easeErr or dataErr))
     return
 end
 if type(data) ~= "table" or type(data.items) ~= "table" or type(data.categories) ~= "table" then
@@ -586,6 +592,128 @@ for _, slot in ipairs(data.mapSlots or {}) do
 end
 local starterClassShort = shortNameFromFull(data.starter and data.starter.pickupClass or "")
 
+-- ---------------------------------------------------------------------------
+-- "Easier Experience" optional overlays (frozen seed layout stays untouched)
+-- ---------------------------------------------------------------------------
+local itemTargetBySlotId = {}
+for _, listName in ipairs({ "mapSlots", "dropSlots", "questSlots", "shopSlots" }) do
+    for _, slot in ipairs(data[listName] or {}) do
+        if slot.id and slot.item then itemTargetBySlotId[slot.id] = slot.item end
+    end
+end
+local currentEaseTridentPlan
+-- If RandomizeItems is off (or a legacy character is loaded) the base item
+-- assignment is vanilla identity; the shop Trident swap can still apply there.
+local vanillaEaseTridentPlan = Ease.tridentSwapPlan(itemTargetBySlotId, data.shopSlots, true)
+
+local function effectiveItemTarget(slotId, useLayout)
+    local base
+    if useLayout and currentLayout then
+        base = currentLayout.targets[slotId]
+    end
+    if base == nil then base = itemTargetBySlotId[slotId] end
+    if base == nil or not config.EaseShopTrident then return base end
+    local plan = useLayout and currentEaseTridentPlan or vanillaEaseTridentPlan
+    return Ease.swappedTarget(slotId, base, plan)
+end
+
+local energyShopBaseProgression
+local energyShopLastOwned
+local energyShopLastWeapon
+local energyShopQueryWarned = false
+
+local function ownedEnergyWeaponKey()
+    if not config.EaseEnergyBatteryShop then return nil end
+    if not isValid(currentInstance) then return nil end
+    local utils = StaticFindObject("/Script/QueensDomain.Default__FS_SaveGameUtils")
+    if not isValid(utils) then return nil end
+    local contexts = { currentInstance }
+    if isValid(currentSave) then contexts[#contexts + 1] = currentSave end
+    for _, key in ipairs(Ease.ENERGY_WEAPON_KEYS) do
+        local meta = data.items[key]
+        local path = meta and meta.path or Ease.ENERGY_WEAPON_PATHS[key]
+        local itemObj = meta and itemObject(key) or loadObject(path)
+        if isValid(itemObj) then
+            local soft = objectToSoftReference(itemObj)
+            if soft ~= nil then
+                for _, context in ipairs(contexts) do
+                    local ok, count = pcall(function() return utils:GetInventoryItemCountSoft(context, soft) end)
+                    if ok and type(count) == "number" then
+                        if count > 0 then return key end
+                        break
+                    end
+                end
+            end
+        end
+    end
+    return nil
+end
+
+-- The vanilla shop already has one Small Energy Cell stock row. It normally
+-- unlocks at story progression 3. With this option, owning ANY item tagged
+-- ItemTags.EnergyWeapon unlocks that same row early. No stock row is added,
+-- removed or duplicated; only RequiredProgression is temporarily lowered.
+local function refreshEaseEnergyBatteryShop()
+    if not config.EaseEnergyBatteryShop then return end
+    local shop = loadObject(data.shopPath)
+    if not isValid(shop) then
+        warnOnce("ease-energy-shop", "Could not load ShopConfigData for energy battery option")
+        return
+    end
+    local okStock, stock = pcall(function() return shop.Stock end)
+    if not okStock or stock == nil then
+        warnOnce("ease-energy-stock", "Could not access Shop.Stock for energy battery option")
+        return
+    end
+    local okFind, entryParam = pcall(function() return stock:Find(FName(Ease.ENERGY_CELL_STOCK_KEY)) end)
+    if not okFind or entryParam == nil then
+        warnOnce("ease-energy-entry", "Shop energy battery entry missing: " .. tostring(Ease.ENERGY_CELL_STOCK_KEY))
+        return
+    end
+    local entry = pget(entryParam)
+    if type(entry) ~= "table" and type(entry) ~= "userdata" then
+        warnOnce("ease-energy-value", "Shop energy battery entry has unexpected type: " .. type(entry))
+        return
+    end
+    if energyShopBaseProgression == nil then
+        local okRead, base = pcall(function() return entry.RequiredProgression end)
+        if not okRead or type(base) ~= "number" then
+            if not energyShopQueryWarned then
+                energyShopQueryWarned = true
+                warnOnce("ease-energy-progression", "Could not read Small Energy Cell RequiredProgression")
+            end
+            return
+        end
+        energyShopBaseProgression = base
+    end
+    local ownedKey = ownedEnergyWeaponKey()
+    local desired = ownedKey and 0 or energyShopBaseProgression
+    local okCurrent, current = pcall(function() return entry.RequiredProgression end)
+    if not okCurrent or current ~= desired then
+        local okSet, setErr = pcall(function()
+            entry.RequiredProgression = desired
+            entryParam:set(entry)
+        end)
+        if not okSet then
+            if not energyShopQueryWarned then
+                energyShopQueryWarned = true
+                warnOnce("ease-energy-write", "Could not update Small Energy Cell unlock requirement: " .. tostring(setErr))
+            end
+            return
+        end
+    end
+    local owned = ownedKey ~= nil
+    if energyShopLastOwned ~= owned or energyShopLastWeapon ~= ownedKey then
+        energyShopLastOwned = owned
+        energyShopLastWeapon = ownedKey
+        if owned then
+            say("Easier Experience: Small Energy Cell shop stock unlocked by owning " .. tostring(ownedKey))
+        elseif energyShopBaseProgression ~= nil and current == 0 then
+            say("Easier Experience: Small Energy Cell unlock requirement restored")
+        end
+    end
+end
+
 -- Quest pickup classes are unique to the quest that grants the item. The
 -- mapping is by class name, so it survives asset GC/reloads.
 local questClassMap = { full = {}, short = {} }
@@ -598,7 +726,7 @@ local function buildQuestClassMap()
     clearQuestClassMap()
     if not config.RandomizeItems or not currentLayout then return end
     for _, slot in ipairs(data.questSlots or {}) do
-        local targetItem = currentLayout.targets[slot.id]
+        local targetItem = effectiveItemTarget(slot.id, true)
         if not slot.rewardListPatch and targetItem and targetItem ~= slot.item then
             local targetMeta = data.items[targetItem]
             if not targetMeta or not targetMeta.pickupClass then
@@ -648,10 +776,7 @@ local function applyShopTargets(useLayout)
         return
     end
     for _, slot in ipairs(data.shopSlots or {}) do
-        local targetKey = slot.item
-        if useLayout and currentLayout then
-            targetKey = currentLayout.targets[slot.id] or slot.item
-        end
+        local targetKey = effectiveItemTarget(slot.id, useLayout) or slot.item
         local soft, item = softAndObject(targetKey)
         if soft or item then
             local found, entryParam = pcall(function() return stock:Find(FName(slot.stockKey)) end)
@@ -683,6 +808,7 @@ local function applyShopTargets(useLayout)
             end
         end
     end
+    refreshEaseEnergyBatteryShop()
 end
 
 local function applyDropTargets(useLayout)
@@ -707,10 +833,7 @@ local function applyDropTargets(useLayout)
                 warnOnce("drop-struct-" .. assetPath, "EnemyData has no Drop struct: " .. assetPath)
             else
                 for _, slot in ipairs(slots) do
-                    local targetKey = slot.item
-                    if useLayout and currentLayout then
-                        targetKey = currentLayout.targets[slot.id] or slot.item
-                    end
+                    local targetKey = effectiveItemTarget(slot.id, useLayout) or slot.item
                     local soft, item = softAndObject(targetKey)
                     if soft or item then
                         local assigned = false
@@ -790,7 +913,7 @@ local function applyRewardListToNpc(npc, useLayout)
         local targetItem = slot.item
         local path = slot.pickupClass
         if useLayout and currentLayout then
-            local chosen = currentLayout.targets[slot.id] or slot.item
+            local chosen = effectiveItemTarget(slot.id, true) or slot.item
             local meta = data.items[chosen]
             if meta and meta.pickupClass then
                 targetItem = chosen
@@ -862,21 +985,25 @@ end
 local function applyItemAssets(force)
     local useLayout = config.RandomizeItems and currentLayout ~= nil
     if not useLayout then
-        if lastAppliedItemState == nil then
-            lastAppliedItemState = "identity"
-            return
-        end
-        if lastAppliedItemState == "identity" and not force then
-            return
-        end
-        if lastAppliedItemState == "identity" then
+        local easeShopActive = config.EaseEnergyBatteryShop == true or config.EaseShopTrident == true
+        if not easeShopActive then
+            if lastAppliedItemState == nil then
+                lastAppliedItemState = "identity"
+                return
+            end
+            if lastAppliedItemState == "identity" then return end
+        elseif lastAppliedItemState == "identity" and not force then
             return
         end
         applyShopTargets(false)
         applyDropTargets(false)
         applyQuestRewardLists(false)
         lastAppliedItemState = "identity"
-        debug("Reset shop stock and enemy drops to vanilla references")
+        if easeShopActive then
+            debug("Applied vanilla-identity item references with Easier Experience overlays")
+        else
+            debug("Reset shop stock and enemy drops to vanilla references")
+        end
         return
     end
     local stateKey = "layout:" .. tostring(currentSeed)
@@ -1300,9 +1427,10 @@ local function rememberStarterClaim()
 end
 
 local function applyPickupMapping(actor)
-    if not config.RandomizeItems or not currentLayout then return end
+    local useLayout = config.RandomizeItems and currentLayout ~= nil
+    if not useLayout and not config.EaseShopTrident then return end
     local className = objectShortName(classOf(actor))
-    if className == starterClassShort then
+    if useLayout and className == starterClassShort then
         local target = currentLayout.starterItem
         if target and target ~= data.starter.item then
             debug("Starter pickup -> " .. tostring(target) .. " (" .. className .. ")")
@@ -1333,7 +1461,7 @@ local function applyPickupMapping(actor)
             end
         end
     end
-    local target = currentLayout.targets[slotId]
+    local target = effectiveItemTarget(slotId, useLayout)
     if not slot or not target then
         debug("Pickup candidate " .. className .. " " .. fullName(actor)
             .. " at " .. mapName .. "|" .. actorName
@@ -1349,7 +1477,13 @@ local function applyPickupMapping(actor)
         debug("Pickup slot without layout target: " .. slotId .. " (" .. className .. ")")
         return
     end
-    local grantList = currentLayout.grants and currentLayout.grants[slotId]
+    local grantList
+    if useLayout then
+        grantList = currentLayout.grants and currentLayout.grants[slotId]
+        if config.EaseBeltBasicDagger and slotId == Ease.BELT_SLOT_ID and grantList then
+            grantList = Ease.beltGrantPlan(grantList, true)
+        end
+    end
     -- A bundle slot may have its original first item but different extra
     -- grants (e.g. Knifebelt primary Throwing Dagger plus a Stone Block), so
     -- only skip plain single-item slots whose target is unchanged.
@@ -1559,6 +1693,10 @@ local function setCurrentState(instance, save, seed, layout, version, kind)
     currentLayout = layout
     currentDataVersion = version
     currentSaveKind = kind
+    currentEaseTridentPlan = nil
+    if layout and config.EaseShopTrident then
+        currentEaseTridentPlan = Ease.tridentSwapPlan(layout.targets, data.shopSlots, true)
+    end
     buildQuestClassMap()
     local parts = {}
     if kind == "random" then
@@ -1571,6 +1709,7 @@ local function setCurrentState(instance, save, seed, layout, version, kind)
     end
     parts[#parts + 1] = "items=" .. (config.RandomizeItems and "on" or "off")
     parts[#parts + 1] = "monsters=" .. (config.RandomizeMonsters and "on" or "off")
+    parts[#parts + 1] = "easier=" .. tostring(Ease.countEnabled(config)) .. "/" .. tostring(#Ease.OPTION_KEYS)
     local report = table.concat(parts, ", ")
     if report ~= lastReportedState then
         lastReportedState = report
@@ -1995,6 +2134,21 @@ installNativePostHook("/Script/Engine.PlayerController:ClientRestart",
         end
     end, "ClientRestart")
 
+-- Keep the optional early energy-battery unlock in sync with the active
+-- inventory. The normal item plan runs on map loads; this light poll also
+-- notices energy weapons obtained from shop purchases or non-pickup grants.
+if config.EaseEnergyBatteryShop and ExecuteWithDelay then
+    local function easeShopTick()
+        pcall(function()
+            runOnGameThread(function()
+                if currentSave then refreshEaseEnergyBatteryShop() end
+            end)
+        end)
+        pcall(ExecuteWithDelay, 1000, easeShopTick)
+    end
+    pcall(ExecuteWithDelay, 1000, easeShopTick)
+end
+
 -- ---------------------------------------------------------------------------
 -- Console commands
 -- ---------------------------------------------------------------------------
@@ -2078,6 +2232,7 @@ do
             scriptsDir = scriptsDir,
             configPath = scriptsDir .. "../config.lua",
             config = config,
+            ease = Ease,
             debug = debug,
             warnOnce = warnOnce,
         })

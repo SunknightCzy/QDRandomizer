@@ -30,6 +30,19 @@ return {
     --   3 = reserved third gear; currently identical to mode 2
     MonsterRandomMode = 1,
 
+    -- "Easier Experience" optional anti-softlock assists. All default to false.
+    -- They are runtime overlays: the frozen seeded item layout is never changed,
+    -- and the options can be turned off again on the next restart.
+    --   EaseBeltBasicDagger: at least one of the Knifebelt's three throwables
+    --       is always the original Throwing Dagger.
+    --   EaseEnergyBatteryShop: after obtaining any energy weapon, the shop's
+    --       Small Energy Cell stock is unlocked early (no new stock row).
+    --   EaseShopTrident: swap one shop weapon slot with the regular Trident,
+    --       so exactly one Trident is always available in the shop.
+    EaseBeltBasicDagger = false,
+    EaseEnergyBatteryShop = false,
+    EaseShopTrident = false,
+
     -- Print detailed hook and application diagnostics to UE4SS.log and the
     -- mod's state/qdr.log file.
     DebugLogging = false,
