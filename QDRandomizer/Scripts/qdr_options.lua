@@ -79,7 +79,7 @@ local STRINGS = {
             SplitEyePools = "眼类分区随机化",
             MonsterRandomMode = "怪物随机模式",
             MonsterRandomization = "怪物随机",
-            DebugLogging = "诊断日志（高级）",
+            DebugLogging = "诊断日志",
             EaseBeltBasicDagger = "匕首腰带保底",
             EaseEnergyBatteryShop = "能量武器解锁电池",
             EaseShopTrident = "商店保底三叉戟",
@@ -91,8 +91,7 @@ local STRINGS = {
             [3] = "怪物随机：全随机 III",
         },
         monsterStateTexts = { [0] = "关闭", [1] = "替换", [2] = "全随机 II", [3] = "全随机 III" },
-        poolNote = "精英/眼类分区随机只在怪物随机的「替换」模式下生效。",
-        columns = { "玩法", "分区随机化", "高级" },
+        columns = { "玩法", "分区随机化（仅替换模式）" },
         ease = {
             title = "更简单的体验",
             intro = "防卡关辅助 · 默认全部关闭，可按需单独开启或一键切换。",
@@ -120,7 +119,7 @@ local STRINGS = {
     en = {
         entry = "QDRandomizer",
         title = "QDRandomizer Settings",
-        intro = "Adjust QDRandomizer's options here. Changes are written to config.lua and take effect after restarting the game.",
+        intro = "Changes are saved to config.lua; restart the game to apply them.",
         options = {
             RandomizeItems = "Randomize items",
             RandomizeMonsters = "Randomize monsters",
@@ -128,7 +127,7 @@ local STRINGS = {
             SplitEyePools = "Eye zone randomization",
             MonsterRandomMode = "Monster randomization mode",
             MonsterRandomization = "Monster randomization",
-            DebugLogging = "Diagnostic logging",
+            DebugLogging = "Diagnostic log",
             EaseBeltBasicDagger = "Belt dagger safety net",
             EaseEnergyBatteryShop = "Battery shop unlock",
             EaseShopTrident = "Guaranteed shop Trident",
@@ -140,8 +139,7 @@ local STRINGS = {
             [3] = "Monster random: Full random III",
         },
         monsterStateTexts = { [0] = "Off", [1] = "Replacement", [2] = "Full random II", [3] = "Full random III" },
-        poolNote = "Elite/eye zone randomization applies only in the Replacement monster mode.",
-        columns = { "Gameplay", "Zone randomization", "Advanced" },
+        columns = { "Gameplay", "Zone randomization (Replacement mode)" },
         ease = {
             title = "Easier Experience",
             intro = "Optional anti-softlock assists. All off by default; enable one, several, or all.",
@@ -150,7 +148,7 @@ local STRINGS = {
             allOn = "All enabled",
             allOff = "All disabled",
             notes = {
-                EaseBeltBasicDagger = "At least one of the Dagger Belt's three throws is always the original Throwing Dagger.",
+                EaseBeltBasicDagger = "The Dagger Belt always includes at least one original Throwing Dagger.",
                 EaseEnergyBatteryShop = "After you obtain any energy weapon, the shop sells Small Energy Cells early.",
                 EaseShopTrident = "Swaps one shop weapon with the Trident; the shop always has exactly one.",
             },
@@ -447,12 +445,13 @@ function M.start(ctx)
 
     local function buildSettingsPage(menu, canvas, pageScope, close)
         local buttons, statusLabel, masterButton = {}, nil, nil
-        -- Compact three-column layout. The grouping is presentation-only;
-        -- OPTIONS remains the single source of truth for what can be saved.
+        -- Two fixed-width option columns. Diagnostic logging is a compact
+        -- utility action in the page header instead of a third column. The
+        -- zone column keeps its space when hidden so the visible columns never
+        -- grow or shrink while cycling the monster random mode.
         local members = {
             { "RandomizeItems", "MonsterRandomization" },
             { "SplitElitePools", "SplitEyePools" },
-            { "DebugLogging" },
         }
         local columns = {}
         for columnIndex, keys in ipairs(members) do
@@ -494,9 +493,9 @@ function M.start(ctx)
                 class = "VerticalBox",
                 children = cells,
                 slot = function(slot)
-                    -- Give the merged monster selector (and longer translated
-                    -- labels in column one) extra room; Advanced now has one
-                    -- compact switch rather than the old mode + logging pair.
+                    -- The gameplay column gets extra room for the merged
+                    -- monster selector. Hiding the zone column preserves this
+                    -- same allocation because it uses Visibility=Hidden.
                     local weight = colIndex == 1 and 1.25 or 1
                     ui:layout(slot, { fill = weight, padding = { Left = 10, Top = 0, Right = 10, Bottom = 0 } })
                 end,
@@ -571,7 +570,10 @@ function M.start(ctx)
                     {
                         create = function(owner)
                             local note = ui:text(owner, "body", strings.ease.notes[key])
-                            pcall(function() note:SetAutoWrapText(true) end)
+                            -- Keep annotations on one line. If a translation
+                            -- is ever too long it must not wrap and push every
+                            -- following row downwards.
+                            pcall(function() note:SetAutoWrapText(false) end)
                             return note
                         end,
                         slot = function(slot)
@@ -586,22 +588,51 @@ function M.start(ctx)
         end
         local rows = {}
         rows[#rows + 1] = {
-            create = function(owner) return ui:text(owner, "heading", strings.title) end,
-            slot = function(slot) ui:layout(slot, { padding = { Left = 8, Top = 0, Right = 8, Bottom = 6 } }) end,
-        }
-        rows[#rows + 1] = {
-            create = function(owner) return ui:text(owner, "body", strings.intro) end,
-            slot = function(slot) ui:layout(slot, { padding = { Left = 8, Top = 0, Right = 8, Bottom = 4 } }) end,
+            class = "HorizontalBox",
+            children = {
+                {
+                    class = "VerticalBox",
+                    slot = function(slot)
+                        ui:layout(slot, { fill = 1, vAlign = 2, padding = { Left = 0, Top = 0, Right = 4, Bottom = 0 } })
+                    end,
+                    children = {
+                        {
+                            create = function(owner) return ui:text(owner, "heading", strings.title) end,
+                            slot = function(slot)
+                                ui:layout(slot, { padding = { Left = 8, Top = 0, Right = 8, Bottom = 4 } })
+                            end,
+                        },
+                        {
+                            create = function(owner) return ui:text(owner, "body", strings.intro) end,
+                            slot = function(slot)
+                                ui:layout(slot, { padding = { Left = 8, Top = 0, Right = 8, Bottom = 2 } })
+                            end,
+                        },
+                    },
+                },
+                {
+                    -- Low-priority utility control, kept small and out of the
+                    -- gameplay grid in the page's upper-right corner.
+                    id = "DebugLogging",
+                    create = function(owner)
+                        local option = assert(KNOWN_OPTIONS.DebugLogging, "missing diagnostic logging option")
+                        local caption = optionLabel(option, state.DebugLogging, strings)
+                        assert(type(caption) == "string" and caption ~= "", "missing diagnostic logging caption")
+                        local button = ui:button(owner, caption)
+                        buttons.DebugLogging = button
+                        return button
+                    end,
+                    slot = function(slot)
+                        ui:layout(slot, { fill = 0.27, vAlign = 2, padding = { Left = 12, Top = 0, Right = 0, Bottom = 0 } })
+                    end,
+                },
+            },
+            slot = function(slot) ui:layout(slot, { padding = { Left = 0, Top = 0, Right = 0, Bottom = 2 } }) end,
         }
         rows[#rows + 1] = {
             class = "HorizontalBox",
             children = columns,
             slot = function(slot) ui:layout(slot, { padding = { Left = 0, Top = 2, Right = 0, Bottom = 2 } }) end,
-        }
-        rows[#rows + 1] = {
-            id = "poolNote",
-            create = function(owner) return ui:text(owner, "body", strings.poolNote) end,
-            slot = function(slot) ui:layout(slot, { padding = { Left = 14, Top = 0, Right = 8, Bottom = 6 } }) end,
         }
         rows[#rows + 1] = {
             class = "Border",
@@ -667,16 +698,14 @@ function M.start(ctx)
 
         local function refreshColumnVisibility()
             -- Zone controls only affect Replacement mode. Hide their entire
-            -- column and note while monsters are Off or in either Full-random
-            -- tier; cycling back to Replacement restores them in place.
+            -- column while monsters are Off or in either Full-random tier.
+            -- Visibility 2 (Hidden) keeps the column's layout space, unlike 1
+            -- (Collapsed), so the gameplay buttons never change width when
+            -- this column appears or disappears.
             local zoneVisible = state[M.MONSTER_RANDOMIZATION_KEY] == 1
             local zoneColumn = refs.column2
             if zoneColumn and zoneColumn:IsValid() then
-                zoneColumn:SetVisibility(zoneVisible and 0 or 1)
-            end
-            local note = refs.poolNote
-            if note and note:IsValid() then
-                note:SetVisibility(zoneVisible and 3 or 1)
+                zoneColumn:SetVisibility(zoneVisible and 0 or 2)
             end
         end
         local function refreshRows()
