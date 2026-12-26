@@ -4,12 +4,12 @@
 
 **《Queen's Domain》随机化 Mod 的实验分支 —— 新的随机规则，新的设置界面。**
 
-[![测试版](https://img.shields.io/badge/测试版-v1.4.0--ui--exp.5-f59e0b?style=for-the-badge)](QDRandomizer-1.4.0-ui-exp.6.zip)
+[![测试版](https://img.shields.io/badge/测试版-v1.4.0--ui--exp.5-f59e0b?style=for-the-badge)](QDRandomizer-1.4.0-ui-exp.7.zip)
 [![基于正式版](https://img.shields.io/badge/基于-v1.3.14-6d28d9?style=for-the-badge)](https://github.com/SunknightCzy/QDRandomizer/tree/main)
 [![数据版本](https://img.shields.io/badge/数据版本-12-0ea5e9?style=for-the-badge)](#-说明)
 [![必需依赖](https://img.shields.io/badge/必需依赖-Vanilla%20UI%20Library%201.0.4-dc2626?style=for-the-badge)](#-安装测试版)
 
-### [⬇️ 下载测试版 v1.4.0-ui-exp.6](QDRandomizer-1.4.0-ui-exp.6.zip) · [📘 完整技术说明](docs/DETAILS.md) · [🏠 正式版](https://github.com/SunknightCzy/QDRandomizer/tree/main)
+### [⬇️ 下载测试版 v1.4.0-ui-exp.7](QDRandomizer-1.4.0-ui-exp.7.zip) · [📘 完整技术说明](docs/DETAILS.md) · [🏠 正式版](https://github.com/SunknightCzy/QDRandomizer/tree/main)
 
 </div>
 
@@ -27,7 +27,7 @@
 | 🎮 Queen's Domain | Steam / UE4.27 | 游戏本体 |
 | ⚙️ UE4SS | 4.0.0+（含 Lua） | 运行 Mod 的基础框架 |
 | 🎨 **Vanilla UI Library** | **1.0.4** | **测试版必需依赖**；提供游戏原生风格的 ESC 设置界面。从 [Nexus Mods #118](https://www.nexusmods.com/queensdomain/mods/118) 下载 |
-| 🎲 QDRandomizer 测试版 | v1.4.0-ui-exp.6 | [下载压缩包](QDRandomizer-1.4.0-ui-exp.6.zip) |
+| 🎲 QDRandomizer 测试版 | v1.4.0-ui-exp.7 | [下载压缩包](QDRandomizer-1.4.0-ui-exp.7.zip) |
 
 ## 📥 安装测试版
 
@@ -39,7 +39,7 @@
      ...\QueensDomain\Binaries\Win64\ue4ss\Mods\VanillaUILibrary
      ```
    - 确认 `VanillaUILibrary` 内的 `enabled.txt` 存在，然后重启游戏。
-3. 下载 [QDRandomizer 测试版](QDRandomizer-1.4.0-ui-exp.6.zip)，将压缩包内的 `QDRandomizer` 文件夹解压到：
+3. 下载 [QDRandomizer 测试版](QDRandomizer-1.4.0-ui-exp.7.zip)，将压缩包内的 `QDRandomizer` 文件夹解压到：
    ```text
    ...\QueensDomain\Binaries\Win64\ue4ss\Mods\QDRandomizer
    ```
@@ -47,7 +47,7 @@
 5. 检查日志中出现以下内容：
    ```text
    [VanillaUILibrary] API 1 ready (release 1.0.4)
-   [QDRandomizer] Loaded v1.4.0-ui-exp.6 (data 12)
+   [QDRandomizer] Loaded v1.4.0-ui-exp.7 (data 12)
    ```
 
 <details>
@@ -79,17 +79,24 @@
 
 - 关闭时保持原来的单一随机池。
 - 开启后仍然不会把飞行、水生、地面混在一起，也不会把眼类和其他怪物混在一起。
-- 两个选项只在 **怪物模式 1（替换）** 下生效；切换到全随机时整列选项会自动隐藏，切回模式 1 自动恢复。
+- 两个选项只在 **怪物随机＝替换** 时生效；怪物随机为关闭或任一全随机档位时整列自动隐藏，切回替换模式自动恢复。
 
-### 🎚️ 高级：三档怪物模式
+### 🎚️ 怪物随机：一个按钮四档循环
 
-| 档位 | 效果 |
+原「随机化怪物」开关与「怪物随机模式」已合并为同一个按钮，位于 **玩法** 列第二行。点击（或在手柄 / 键盘焦点上确认）会按以下顺序循环：
+
+| 按钮显示 | 效果 |
 |---|---|
-| **1 · 替换** | 原来的池内替换：同一随机池保留原有怪物数量，只在池内互换。可配合上面的分区随机化使用。 |
-| **2 · 全随机** | 每个可随机槽位在自己的隔离类别内独立抽取，可以重复，不再只是互换；见下方规则。 |
-| **3 · 全随机** | 暂与档位 2 相同；预留给之后的更高难度规则。 |
+| **怪物随机：关闭** | 不随机怪物。已有的随机敌人目标仍保存在布局里，重新开启后会恢复。 |
+| **怪物随机：替换** | 原来的池内替换：同一随机池保留原有怪物数量，只在池内互换。可配合上面的分区随机化使用。 |
+| **怪物随机：全随机 II** | 每个可随机槽位在自己的隔离类别内独立抽取，可以重复，不再只是互换；见下方规则。 |
+| **怪物随机：全随机 III** | 暂与全随机 II 相同；预留给之后的更高难度规则。 |
 
-**档位 2 / 3 的“全随机”边界：**
+- 按钮文案会直接显示当前状态；点击后保存到 `config.lua`，**重启游戏后生效**。
+- 底层仍使用原来的 `RandomizeMonsters` 开关与 `MonsterRandomMode` 档位值，只是界面不再分成两个按钮；旧配置会自动识别，无需手动迁移。
+- 关闭怪物随机时，相关区域选项也会隐藏，避免误以为仍然生效。
+
+**全随机 II / III 的“全随机”边界：**
 
 - ✅ 普通与精英在相同移动类型内合并候选：地面 **117 种**、飞行 **13 种**、水生 **6 种**。
 - ✅ 眼类仅从 7 种眼类中抽，藤壶仅从 2 种藤壶中抽，彼此不混合。
@@ -114,7 +121,8 @@
 
 ### ⚙️ 其余设置
 
-- **随机化物品 / 随机化怪物**：运行开关；关闭不会删除已经生成的随机布局。
+- **随机化物品**：独立的运行开关；关闭不会删除已经生成的随机布局。
+- **怪物随机**：四态合并按钮，包含关闭、替换、全随机 II、全随机 III。
 - **诊断日志（高级）**：向 `state/qdr.log` 输出更详细的替换日志。
 
 > [!NOTE]

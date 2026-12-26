@@ -11,10 +11,10 @@ local M = {}
 local CLIENT_ID = "QDRandomizer.Options"
 local OPTIONS = {
     { key = "RandomizeItems" },
-    { key = "RandomizeMonsters" },
+    { key = "RandomizeMonsters", hidden = true },
     { key = "SplitElitePools" },
     { key = "SplitEyePools" },
-    { key = "MonsterRandomMode", kind = "choice", values = { 1, 2, 3 }, advanced = true },
+    { key = "MonsterRandomMode", kind = "choice", values = { 1, 2, 3 }, hidden = true },
     { key = "DebugLogging", advanced = true },
     { key = "EaseBeltBasicDagger", ease = true },
     { key = "EaseEnergyBatteryShop", ease = true },
@@ -37,6 +37,33 @@ for _, option in ipairs(OPTIONS) do KNOWN_OPTIONS[option.key] = option end
 M.OPTIONS = OPTIONS
 M.DEFAULTS = DEFAULTS
 
+-- The UI merges the legacy RandomizeMonsters boolean and MonsterRandomMode
+-- tier into one four-state cycle: 0 Off, 1 Replacement, 2 Full random II,
+-- 3 Full random III. Both underlying config keys stay supported so existing
+-- configs and the runtime in main.lua keep working without migration.
+M.MONSTER_RANDOMIZATION_KEY = "MonsterRandomization"
+function M.monsterRandomState(values)
+    if not values or values.RandomizeMonsters ~= true then return 0 end
+    local mode = tonumber(values.MonsterRandomMode) or 1
+    if mode == 2 then return 2 end
+    if mode == 3 then return 3 end
+    return 1
+end
+function M.nextMonsterRandomState(currentState)
+    currentState = tonumber(currentState) or 0
+    if currentState == 1 then return 2 end
+    if currentState == 2 then return 3 end
+    if currentState == 3 then return 0 end
+    return 1
+end
+function M.changesForMonsterRandomState(requestedState)
+    requestedState = tonumber(requestedState) or 0
+    return {
+        RandomizeMonsters = requestedState ~= 0,
+        MonsterRandomMode = requestedState == 0 and 1 or requestedState,
+    }
+end
+
 -- Player-facing UI strings. The Chinese mod name is intentionally "随机MOD";
 -- the English presentation keeps the original QDRandomizer name. The game's
 -- active language/culture chooses the table at runtime.
@@ -51,18 +78,20 @@ local STRINGS = {
             SplitElitePools = "精英怪分区随机化",
             SplitEyePools = "眼类分区随机化",
             MonsterRandomMode = "怪物随机模式",
+            MonsterRandomization = "怪物随机",
             DebugLogging = "诊断日志（高级）",
             EaseBeltBasicDagger = "匕首腰带保底",
             EaseEnergyBatteryShop = "能量武器解锁电池",
             EaseShopTrident = "商店保底三叉戟",
         },
-        monsterModes = {
-            [1] = "怪物模式：1 · 替换",
-            [2] = "怪物模式：2 · 全随机",
-            [3] = "怪物模式：3 · 全随机",
+        monsterStates = {
+            [0] = "怪物随机：关闭",
+            [1] = "怪物随机：替换",
+            [2] = "怪物随机：全随机 II",
+            [3] = "怪物随机：全随机 III",
         },
-        monsterModeStates = { [1] = "档位1（替换）", [2] = "档位2（全随机）", [3] = "档位3（全随机）" },
-        poolNote = "精英/眼类分区随机只在怪物模式1（替换）下生效。",
+        monsterStateTexts = { [0] = "关闭", [1] = "替换", [2] = "全随机 II", [3] = "全随机 III" },
+        poolNote = "精英/眼类分区随机只在怪物随机的「替换」模式下生效。",
         columns = { "玩法", "分区随机化", "高级" },
         ease = {
             title = "更简单的体验",
@@ -98,18 +127,20 @@ local STRINGS = {
             SplitElitePools = "Elite zone randomization",
             SplitEyePools = "Eye zone randomization",
             MonsterRandomMode = "Monster randomization mode",
+            MonsterRandomization = "Monster randomization",
             DebugLogging = "Diagnostic logging",
             EaseBeltBasicDagger = "Belt dagger safety net",
             EaseEnergyBatteryShop = "Battery shop unlock",
             EaseShopTrident = "Guaranteed shop Trident",
         },
-        monsterModes = {
-            [1] = "Monster mode: 1 · Replacement",
-            [2] = "Monster mode: 2 · Full random",
-            [3] = "Monster mode: 3 · Full random",
+        monsterStates = {
+            [0] = "Monster random: Off",
+            [1] = "Monster random: Replacement",
+            [2] = "Monster random: Full random II",
+            [3] = "Monster random: Full random III",
         },
-        monsterModeStates = { [1] = "Tier 1 (Replacement)", [2] = "Tier 2 (Full random)", [3] = "Tier 3 (Full random)" },
-        poolNote = "Elite/eye zone randomization applies only in Monster mode 1 (Replacement).",
+        monsterStateTexts = { [0] = "Off", [1] = "Replacement", [2] = "Full random II", [3] = "Full random III" },
+        poolNote = "Elite/eye zone randomization applies only in the Replacement monster mode.",
         columns = { "Gameplay", "Zone randomization", "Advanced" },
         ease = {
             title = "Easier Experience",
@@ -352,7 +383,7 @@ end
 
 local function optionLabel(option, value, strings)
     if option.kind == "choice" then
-        return strings.monsterModes[value] or tostring(value)
+        return strings.monsterStates[value] or tostring(value)
     end
     return strings.options[option.key] .. strings.colon .. (value and strings.on or strings.off)
 end
@@ -407,6 +438,7 @@ function M.start(ctx)
     local ui = api.client(CLIENT_ID)
     local state = {}
     for _, option in ipairs(OPTIONS) do state[option.key] = normalizeValue(option, ctx.config[option.key]) end
+    state[M.MONSTER_RANDOMIZATION_KEY] = M.monsterRandomState(state)
     local function log(message) if ctx.debug then ctx.debug("[Options] " .. tostring(message)) end end
     local function warn(message) if ctx.warnOnce then ctx.warnOnce("options-ui", message) end end
     local language, rawLanguage, languageSource = M.detectLanguage()
@@ -418,9 +450,9 @@ function M.start(ctx)
         -- Compact three-column layout. The grouping is presentation-only;
         -- OPTIONS remains the single source of truth for what can be saved.
         local members = {
-            { "RandomizeItems", "RandomizeMonsters" },
+            { "RandomizeItems", "MonsterRandomization" },
             { "SplitElitePools", "SplitEyePools" },
-            { "MonsterRandomMode", "DebugLogging" },
+            { "DebugLogging" },
         }
         local columns = {}
         for columnIndex, keys in ipairs(members) do
@@ -431,11 +463,21 @@ function M.start(ctx)
                 slot = function(slot) ui:layout(slot, { padding = { Left = 4, Top = 0, Right = 4, Bottom = 8 } }) end,
             }
             for _, key in ipairs(keys) do
-                local option = assert(KNOWN_OPTIONS[key], "unknown options-page key: " .. tostring(key))
+                local option = KNOWN_OPTIONS[key]
+                local isMonsterChoice = key == M.MONSTER_RANDOMIZATION_KEY
+                if not isMonsterChoice then
+                    option = assert(option, "unknown options-page key: " .. tostring(key))
+                end
                 cells[#cells + 1] = {
                     id = key,
                     create = function(owner)
-                        local button = ui:button(owner, optionLabel(option, state[key], strings))
+                        local caption
+                        if isMonsterChoice then
+                            caption = strings.monsterStates[state.MONSTER_RANDOMIZATION_KEY]
+                        else
+                            caption = optionLabel(option, state[key], strings)
+                        end
+                        local button = ui:button(owner, caption)
                         buttons[key] = button
                         return button
                     end,
@@ -447,7 +489,10 @@ function M.start(ctx)
                 class = "VerticalBox",
                 children = cells,
                 slot = function(slot)
-                    local weight = colIndex == 3 and 1.2 or 1
+                    -- Give the merged monster selector (and longer translated
+                    -- labels in column one) extra room; Advanced now has one
+                    -- compact switch rather than the old mode + logging pair.
+                    local weight = colIndex == 1 and 1.25 or 1
                     ui:layout(slot, { fill = weight, padding = { Left = 10, Top = 0, Right = 10, Bottom = 0 } })
                 end,
             }
@@ -616,10 +661,10 @@ function M.start(ctx)
         end))
 
         local function refreshColumnVisibility()
-            -- In full-random modes the two zone controls have no effect, so
-            -- hide their entire column and its note. Switching back to tier 1
-            -- restores them without rebuilding the page.
-            local zoneVisible = state.MonsterRandomMode < 2
+            -- Zone controls only affect Replacement mode. Hide their entire
+            -- column and note while monsters are Off or in either Full-random
+            -- tier; cycling back to Replacement restores them in place.
+            local zoneVisible = state[M.MONSTER_RANDOMIZATION_KEY] == 1
             local zoneColumn = refs.column2
             if zoneColumn and zoneColumn:IsValid() then
                 zoneColumn:SetVisibility(zoneVisible and 0 or 1)
@@ -638,6 +683,12 @@ function M.start(ctx)
                     pcall(function() button.Label:SetText(FText(text)) end)
                 end
             end
+            local monsterButton = buttons[M.MONSTER_RANDOMIZATION_KEY]
+            if monsterButton and monsterButton:IsValid() then
+                local text = strings.monsterStates[state[M.MONSTER_RANDOMIZATION_KEY]]
+                pcall(function() monsterButton.name = FText(text) end)
+                pcall(function() monsterButton.Label:SetText(FText(text)) end)
+            end
             if masterButton and masterButton:IsValid() then
                 local text = easeMasterLabel()
                 pcall(function() masterButton.name = FText(text) end)
@@ -652,37 +703,40 @@ function M.start(ctx)
             end
         end
         for _, option in ipairs(OPTIONS) do
-            local button = buttons[option.key]
-            pageScope:keep(ui:onActivate(button, function()
-                local requested
-                if option.kind == "choice" then
-                    requested = option.values[1]
-                    for index, value in ipairs(option.values) do
-                        if state[option.key] == value then
-                            requested = option.values[(index % #option.values) + 1]
-                            break
-                        end
-                    end
-                else
-                    requested = not state[option.key]
-                end
-                local ok, err = M.saveOptions(ctx.configPath, state, { [option.key] = requested })
-                if ok then
-                    refreshRows()
-                    local stateText
-                    if option.kind == "choice" then
-                        stateText = strings.monsterModeStates[requested] or tostring(requested)
+            if not option.hidden then
+                local button = buttons[option.key]
+                pageScope:keep(ui:onActivate(button, function()
+                    local requested = not state[option.key]
+                    local ok, err = M.saveOptions(ctx.configPath, state, { [option.key] = requested })
+                    if ok then
+                        refreshRows()
+                        setStatus(strings.saved(strings.options[option.key], requested and strings.on or strings.off))
+                        log("saved " .. option.key .. "=" .. tostring(requested))
                     else
-                        stateText = requested and strings.on or strings.off
+                        setStatus(strings.saveFailed .. tostring(err))
+                        if ctx.warnOnce then ctx.warnOnce("options-save", "Could not save option: " .. tostring(err)) end
                     end
-                    setStatus(strings.saved(strings.options[option.key], stateText))
-                    log("saved " .. option.key .. "=" .. tostring(requested))
-                else
-                    setStatus(strings.saveFailed .. tostring(err))
-                    if ctx.warnOnce then ctx.warnOnce("options-save", "Could not save option: " .. tostring(err)) end
-                end
-            end, { optionsMenu = menu }))
+                end, { optionsMenu = menu }))
+            end
         end
+        -- One button cycles the merged monster control through four states.
+        pageScope:keep(ui:onActivate(buttons[M.MONSTER_RANDOMIZATION_KEY], function()
+            local currentState = M.monsterRandomState(state)
+            local nextState = M.nextMonsterRandomState(currentState)
+            local changes = M.changesForMonsterRandomState(nextState)
+            local ok, err = M.saveOptions(ctx.configPath, state, changes)
+            if ok then
+                state[M.MONSTER_RANDOMIZATION_KEY] = nextState
+                refreshRows()
+                setStatus(strings.saved(strings.options.MonsterRandomization, strings.monsterStateTexts[nextState]))
+                log("saved MonsterRandomization=" .. tostring(nextState)
+                    .. " (RandomizeMonsters=" .. tostring(changes.RandomizeMonsters)
+                    .. ", MonsterRandomMode=" .. tostring(changes.MonsterRandomMode) .. ")")
+            else
+                setStatus(strings.saveFailed .. tostring(err))
+                if ctx.warnOnce then ctx.warnOnce("options-monster-save", "Could not save monster randomization state: " .. tostring(err)) end
+            end
+        end, { optionsMenu = menu }))
         pageScope:keep(ui:onActivate(masterButton, function()
             local requested = not Ease.allEnabled(state)
             local changes = {}
@@ -701,6 +755,7 @@ function M.start(ctx)
         pageScope:keep(ui:onActivate(resetButton, function()
             local ok, err = M.saveOptions(ctx.configPath, state, DEFAULTS)
             if ok then
+                state[M.MONSTER_RANDOMIZATION_KEY] = M.monsterRandomState(state)
                 refreshRows()
                 setStatus(strings.restored)
                 log("restored default options")
