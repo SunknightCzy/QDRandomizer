@@ -37,22 +37,19 @@ return {
     --   3 = reserved third gear; currently identical to mode 2
     MonsterRandomMode = 1,
 
-    -- "Easier Experience" optional anti-softlock assists. All default to false.
-    -- They are runtime overlays: the frozen seeded item layout is never changed,
-    -- and the options can be turned off again on the next restart.
-    --   EaseBeltBasicDagger: at least one of the Knifebelt's three throwables
-    --       is always the original Throwing Dagger.
-    --   EaseEnergyBatteryShop: after obtaining any energy weapon, the shop's
-    --       Small Energy Cell stock is unlocked early (no new stock row).
-    --   EaseShopTrident: swap one shop weapon slot with the regular Trident,
-    --       so exactly one Trident is always available in the shop.
-    EaseBeltBasicDagger = false,
+    -- "Easier Experience" keeps only the optional battery assist.
+    -- Energy weapon -> Small Energy Cell stock unlocks early (no new stock row).
     EaseEnergyBatteryShop = false,
-    EaseShopTrident = false,
 
     -- Print detailed hook and application diagnostics to UE4SS.log and the
     -- mod's state/qdr.log file.
     DebugLogging = false,
+    -- Critical item randomization. Default false keeps Shock Rifle, Okubujo's
+    -- Judgement, Memento Mirror and regular Trident fixed, guarantees one
+    -- original Throwing Dagger from the Knifebelt, and keeps Azure Torch,
+    -- True Holy Sword Akunra and Unok's Remains out of the pools.
+    -- Set true to let those items join ordinary pools and disable the dagger
+    -- guarantee. Old EaseBeltBasicDagger / EaseShopTrident keys are ignored.
     RandomizeCriticalItems = false,
 
     -- Write each character's complete frozen layout under state/.

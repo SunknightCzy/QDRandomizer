@@ -605,12 +605,8 @@ for _, listName in ipairs({ "mapSlots", "dropSlots", "questSlots", "shopSlots" }
         if slot.id and slot.item then itemTargetBySlotId[slot.id] = slot.item end
     end
 end
-local currentEaseTridentPlan
 local currentCriticalPlan = {}
 local vanillaCriticalPlan = Critical.protectionPlan(itemTargetBySlotId, itemTargetBySlotId, false)
--- If RandomizeItems is off (or a legacy character is loaded) the base item
--- assignment is vanilla identity; the shop Trident swap can still apply there.
-local vanillaEaseTridentPlan = Ease.tridentSwapPlan(itemTargetBySlotId, data.shopSlots, true)
 
 local function effectiveItemTarget(slotId, useLayout)
     local base
@@ -618,13 +614,10 @@ local function effectiveItemTarget(slotId, useLayout)
         base = currentLayout.targets[slotId]
     end
     if base == nil then base = itemTargetBySlotId[slotId] end
-    if base == nil then return base end
-    if not config.RandomizeCriticalItems then
+    if base ~= nil and not config.RandomizeCriticalItems then
         base = Critical.appliedTarget(slotId, base, useLayout and currentCriticalPlan or vanillaCriticalPlan)
     end
-    if base == nil or not config.EaseShopTrident then return base end
-    local plan = useLayout and currentEaseTridentPlan or vanillaEaseTridentPlan
-    return Ease.swappedTarget(slotId, base, plan)
+    return base
 end
 
 local energyShopBaseProgression
@@ -995,7 +988,7 @@ end
 local function applyItemAssets(force)
     local useLayout = config.RandomizeItems and currentLayout ~= nil
     if not useLayout then
-        local easeShopActive = config.EaseEnergyBatteryShop == true or config.EaseShopTrident == true
+        local easeShopActive = config.EaseEnergyBatteryShop == true
         if not easeShopActive then
             if lastAppliedItemState == nil then
                 lastAppliedItemState = "identity"
@@ -1438,7 +1431,7 @@ end
 
 local function applyPickupMapping(actor)
     local useLayout = config.RandomizeItems and currentLayout ~= nil
-    if not useLayout and not config.EaseShopTrident then return end
+    if not useLayout then return end
     local className = objectShortName(classOf(actor))
     if useLayout and className == starterClassShort then
         local target = currentLayout.starterItem
@@ -1490,7 +1483,7 @@ local function applyPickupMapping(actor)
     local grantList
     if useLayout then
         grantList = currentLayout.grants and currentLayout.grants[slotId]
-        if config.EaseBeltBasicDagger and slotId == Ease.BELT_SLOT_ID and grantList then
+        if not config.RandomizeCriticalItems and slotId == Ease.BELT_SLOT_ID and grantList then
             grantList = Ease.beltGrantPlan(grantList, true)
         end
     end
@@ -1703,15 +1696,8 @@ local function setCurrentState(instance, save, seed, layout, version, kind)
     currentLayout = layout
     currentDataVersion = version
     currentSaveKind = kind
-    currentEaseTridentPlan = nil
     currentCriticalPlan = {}
-    if layout and config.EaseShopTrident then
-        if not config.RandomizeCriticalItems then
-            currentCriticalPlan = Critical.protectionPlan(layout.targets, itemTargetBySlotId, false)
-        end
-        currentEaseTridentPlan = Ease.tridentSwapPlan(
-            Critical.applyPlan(layout.targets, currentCriticalPlan), data.shopSlots, true)
-    elseif layout and not config.RandomizeCriticalItems then
+    if layout and not config.RandomizeCriticalItems then
         currentCriticalPlan = Critical.protectionPlan(layout.targets, itemTargetBySlotId, false)
     end
     buildQuestClassMap()

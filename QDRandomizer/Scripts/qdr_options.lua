@@ -17,9 +17,11 @@ local OPTIONS = {
     { key = "MonsterRandomMode", kind = "choice", values = { 1, 2, 3 }, hidden = true },
     { key = "DebugLogging", advanced = true },
     { key = "RandomizeCriticalItems", critical = true },
-    { key = "EaseBeltBasicDagger", ease = true },
+    -- Legacy keys stay writable for old configs/tests but have no button;
+    -- belt/Trident behavior now follows RandomizeCriticalItems.
+    { key = "EaseBeltBasicDagger", ease = true, hidden = true },
+    { key = "EaseShopTrident", ease = true, hidden = true },
     { key = "EaseEnergyBatteryShop", ease = true },
-    { key = "EaseShopTrident", ease = true },
 }
 local DEFAULTS = {
     RandomizeItems = true,
@@ -98,8 +100,8 @@ local STRINGS = {
         ease = {
             title = "更简单的体验",
             intro = "防卡关辅助 · 默认全部关闭，可按需单独开启或一键切换。",
-            enableAll = "一键全部开启",
-            disableAll = "一键全部关闭",
+            enableAll = "一键开启",
+            disableAll = "一键关闭",
             allOn = "全部开启",
             allOff = "全部关闭",
             notes = {
@@ -146,8 +148,8 @@ local STRINGS = {
         ease = {
             title = "Easier Experience",
             intro = "Optional anti-softlock assists. All off by default; enable one, several, or all.",
-            enableAll = "Enable all three",
-            disableAll = "Disable all three",
+            enableAll = "Enable assist",
+            disableAll = "Disable assist",
             allOn = "All enabled",
             allOff = "All disabled",
             notes = {
@@ -835,6 +837,12 @@ function M.start(ctx)
             })
         end))
 
+        -- The game UI is large at 16:9/4K. Present the whole sheet at 82%
+        -- around its own centre; Slate transforms input hit-testing with it.
+        pcall(function()
+            tree:SetRenderTransformPivot({ X = 0.5, Y = 0.5 })
+            tree:SetRenderTransform({ Translation = { X = 0, Y = 0 }, Scale = { X = 0.82, Y = 0.82 }, Shear = { X = 0, Y = 0 } })
+        end)
         -- Repaint our own hover/focus feedback from the native button events.
         -- The activation/watch machinery still lives on the original
         -- FS_Button; only the decorative content inside it has been replaced.

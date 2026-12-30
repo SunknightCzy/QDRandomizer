@@ -4,7 +4,7 @@ local M = {}
 -- These three are present in the legacy shuffle catalog. With the option off
 -- they are restored to their original slots by swapping with the item that
 -- landed there. This preserves the exact target multiset of the frozen layout.
-M.PROTECTED_KEYS = { "wep_elecgun", "wep_spectralsword", "item_mementomirror" }
+M.PROTECTED_KEYS = { "wep_elecgun", "wep_spectralsword", "item_mementomirror", "wep_tridentkeytrident" }
 M.PROTECTED_SET = {}
 for _, key in ipairs(M.PROTECTED_KEYS) do M.PROTECTED_SET[key] = true end
 -- Always vanilla, regardless of the opt-in switch.

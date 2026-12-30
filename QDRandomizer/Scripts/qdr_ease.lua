@@ -41,11 +41,7 @@ M.ENERGY_WEAPON_PATHS = {
     wep_ow_orbiterhammer = "/Game/Items/Weapons/EnergyBallHammer/EnergyBallHammer_Item.EnergyBallHammer_Item",
 }
 
-M.OPTION_KEYS = {
-    "EaseBeltBasicDagger",
-    "EaseEnergyBatteryShop",
-    "EaseShopTrident",
-}
+M.OPTION_KEYS = { "EaseEnergyBatteryShop" }
 
 function M.countEnabled(options)
     local count = 0
