@@ -33,6 +33,7 @@ local DEFAULT_CONFIG = {
     EaseBeltBasicDagger = false,
     EaseEnergyBatteryShop = false,
     EaseShopTrident = false,
+    RandomizeCriticalItems = false,
     DebugLogging = false,
     WriteLayoutFiles = true,
     ConsoleCommands = true,
@@ -60,7 +61,7 @@ do
                     or key == "WriteLayoutFiles" or key == "ConsoleCommands"
                     or key == "SplitElitePools" or key == "SplitEyePools"
                     or key == "EaseBeltBasicDagger" or key == "EaseEnergyBatteryShop"
-                    or key == "EaseShopTrident" then
+                    or key == "EaseShopTrident" or key == "RandomizeCriticalItems" then
                     config[key] = value == true
                 end
             end
@@ -99,7 +100,8 @@ local function warnOnce(tag, message)
 end
 
 for _, key in pairs({ "RandomizeItems", "RandomizeMonsters", "DebugLogging", "WriteLayoutFiles", "ConsoleCommands",
-    "SplitElitePools", "SplitEyePools", "EaseBeltBasicDagger", "EaseEnergyBatteryShop", "EaseShopTrident" }) do
+    "SplitElitePools", "SplitEyePools", "EaseBeltBasicDagger", "EaseEnergyBatteryShop", "EaseShopTrident",
+    "RandomizeCriticalItems" }) do
     if type(config[key]) ~= "boolean" then
         config[key] = DEFAULT_CONFIG[key]
     end
@@ -133,7 +135,9 @@ local RNG, rngErr = loadLuaModule("qdr_rng.lua")
 local Layout, layoutErr = loadLuaModule("qdr_layout.lua")
 local Visual, visualErr = loadLuaModule("qdr_visual.lua")
 local Ease, easeErr = loadLuaModule("qdr_ease.lua")
+local Critical, criticalErr = loadLuaModule("qdr_critical.lua")
 local data, dataErr = loadLuaModule("qdr_data.lua", {})
+if config.RandomizeCriticalItems and Critical then Critical.augmentData(data) end
 if not RNG or not Layout or not Visual or not Ease or not data then
     say("Could not load QDRandomizer modules: "
         .. tostring(rngErr or layoutErr or visualErr or easeErr or dataErr))
@@ -602,6 +606,8 @@ for _, listName in ipairs({ "mapSlots", "dropSlots", "questSlots", "shopSlots" }
     end
 end
 local currentEaseTridentPlan
+local currentCriticalPlan = {}
+local vanillaCriticalPlan = Critical.protectionPlan(itemTargetBySlotId, itemTargetBySlotId, false)
 -- If RandomizeItems is off (or a legacy character is loaded) the base item
 -- assignment is vanilla identity; the shop Trident swap can still apply there.
 local vanillaEaseTridentPlan = Ease.tridentSwapPlan(itemTargetBySlotId, data.shopSlots, true)
@@ -612,6 +618,10 @@ local function effectiveItemTarget(slotId, useLayout)
         base = currentLayout.targets[slotId]
     end
     if base == nil then base = itemTargetBySlotId[slotId] end
+    if base == nil then return base end
+    if not config.RandomizeCriticalItems then
+        base = Critical.appliedTarget(slotId, base, useLayout and currentCriticalPlan or vanillaCriticalPlan)
+    end
     if base == nil or not config.EaseShopTrident then return base end
     local plan = useLayout and currentEaseTridentPlan or vanillaEaseTridentPlan
     return Ease.swappedTarget(slotId, base, plan)
@@ -1694,8 +1704,15 @@ local function setCurrentState(instance, save, seed, layout, version, kind)
     currentDataVersion = version
     currentSaveKind = kind
     currentEaseTridentPlan = nil
+    currentCriticalPlan = {}
     if layout and config.EaseShopTrident then
-        currentEaseTridentPlan = Ease.tridentSwapPlan(layout.targets, data.shopSlots, true)
+        if not config.RandomizeCriticalItems then
+            currentCriticalPlan = Critical.protectionPlan(layout.targets, itemTargetBySlotId, false)
+        end
+        currentEaseTridentPlan = Ease.tridentSwapPlan(
+            Critical.applyPlan(layout.targets, currentCriticalPlan), data.shopSlots, true)
+    elseif layout and not config.RandomizeCriticalItems then
+        currentCriticalPlan = Critical.protectionPlan(layout.targets, itemTargetBySlotId, false)
     end
     buildQuestClassMap()
     local parts = {}

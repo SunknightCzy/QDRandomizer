@@ -16,6 +16,7 @@ local OPTIONS = {
     { key = "SplitEyePools" },
     { key = "MonsterRandomMode", kind = "choice", values = { 1, 2, 3 }, hidden = true },
     { key = "DebugLogging", advanced = true },
+    { key = "RandomizeCriticalItems", critical = true },
     { key = "EaseBeltBasicDagger", ease = true },
     { key = "EaseEnergyBatteryShop", ease = true },
     { key = "EaseShopTrident", ease = true },
@@ -27,6 +28,7 @@ local DEFAULTS = {
     SplitEyePools = false,
     MonsterRandomMode = 1,
     DebugLogging = false,
+    RandomizeCriticalItems = false,
     EaseBeltBasicDagger = false,
     EaseEnergyBatteryShop = false,
     EaseShopTrident = false,
@@ -81,6 +83,7 @@ local STRINGS = {
             MonsterRandomMode = "怪物随机模式",
             MonsterRandomization = "怪物随机",
             DebugLogging = "诊断日志",
+            RandomizeCriticalItems = "关键道具随机开关",
             EaseBeltBasicDagger = "匕首腰带保底",
             EaseEnergyBatteryShop = "能量武器解锁电池",
             EaseShopTrident = "商店保底三叉戟",
@@ -128,6 +131,7 @@ local STRINGS = {
             MonsterRandomMode = "Monster randomization mode",
             MonsterRandomization = "Monster randomization",
             DebugLogging = "Diagnostic log",
+            RandomizeCriticalItems = "Critical item randomization",
             EaseBeltBasicDagger = "Belt dagger safety net",
             EaseEnergyBatteryShop = "Battery shop unlock",
             EaseShopTrident = "Guaranteed shop Trident",
@@ -467,6 +471,13 @@ function M.start(ctx)
                 local fill = { R = 0.155, G = 0.105, B = 0.052, A = 1 }
                 if enabled then fill = blendColor(fill, border, 0.18) end
                 return border, fill
+            elseif kind == "critical" then
+                if enabled then
+                    return { R = 0.94, G = 0.35, B = 0.24, A = 1 },
+                        { R = 0.24, G = 0.06, B = 0.055, A = 1 }
+                end
+                return { R = 0.48, G = 0.39, B = 0.32, A = 1 },
+                    { R = 0.10, G = 0.085, B = 0.075, A = 1 }
             elseif kind == "toggle" then
                 -- Active switches get a cool jade tint; inactive remain slate.
                 if enabled then
@@ -584,7 +595,7 @@ function M.start(ctx)
         -- zone column keeps its space when hidden so the visible columns never
         -- grow or shrink while cycling the monster random mode.
         local members = {
-            { "RandomizeItems", "MonsterRandomization" },
+            { "RandomizeItems", "MonsterRandomization", "RandomizeCriticalItems" },
             { "SplitElitePools", "SplitEyePools" },
         }
         local columns = {}
@@ -615,7 +626,7 @@ function M.start(ctx)
                         -- error, never as a nil native string dereference.
                         assert(type(caption) == "string" and caption ~= "",
                             "missing options-page caption for " .. tostring(key))
-                        return makeButton(owner, key, caption, "toggle")
+                        return makeButton(owner, key, caption, option and option.critical and "critical" or "toggle")
                     end,
                     slot = function(slot) ui:layout(slot, { padding = { Left = 0, Top = 3, Right = 0, Bottom = 3 } }) end,
                 }

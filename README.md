@@ -4,12 +4,12 @@
 
 **《Queen's Domain》随机化 Mod 的实验分支 —— 新的随机规则，新的设置界面。**
 
-[![测试版](https://img.shields.io/badge/测试版-v1.4.0--ui--exp.10-f59e0b?style=for-the-badge)](QDRandomizer-1.4.0-ui-exp.10.zip)
+[![测试版](https://img.shields.io/badge/测试版-v1.4.0--ui--exp.10-f59e0b?style=for-the-badge)](QDRandomizer-1.4.0-ui-exp.11.zip)
 [![基于正式版](https://img.shields.io/badge/基于-v1.3.14-6d28d9?style=for-the-badge)](https://github.com/SunknightCzy/QDRandomizer/tree/main)
 [![数据版本](https://img.shields.io/badge/数据版本-12-0ea5e9?style=for-the-badge)](#-说明)
 [![必需依赖](https://img.shields.io/badge/必需依赖-Vanilla%20UI%20Library%201.0.4-dc2626?style=for-the-badge)](#-安装测试版)
 
-### [⬇️ 下载测试版 v1.4.0-ui-exp.10](QDRandomizer-1.4.0-ui-exp.10.zip) · [📘 完整技术说明](docs/DETAILS.md) · [🏠 正式版](https://github.com/SunknightCzy/QDRandomizer/tree/main)
+### [⬇️ 下载测试版 v1.4.0-ui-exp.11](QDRandomizer-1.4.0-ui-exp.11.zip) · [📘 完整技术说明](docs/DETAILS.md) · [🏠 正式版](https://github.com/SunknightCzy/QDRandomizer/tree/main)
 
 </div>
 
@@ -27,7 +27,7 @@
 | 🎮 Queen's Domain | Steam / UE4.27 | 游戏本体 |
 | ⚙️ UE4SS | 4.0.0+（含 Lua） | 运行 Mod 的基础框架 |
 | 🎨 **Vanilla UI Library** | **1.0.4** | **测试版必需依赖**；提供游戏原生风格的 ESC 设置界面。从 [Nexus Mods #118](https://www.nexusmods.com/queensdomain/mods/118) 下载 |
-| 🎲 QDRandomizer 测试版 | v1.4.0-ui-exp.10 | [下载压缩包](QDRandomizer-1.4.0-ui-exp.10.zip) |
+| 🎲 QDRandomizer 测试版 | v1.4.0-ui-exp.11 | [下载压缩包](QDRandomizer-1.4.0-ui-exp.11.zip) |
 
 ## 📥 安装测试版
 
@@ -39,7 +39,7 @@
      ...\QueensDomain\Binaries\Win64\ue4ss\Mods\VanillaUILibrary
      ```
    - 确认 `VanillaUILibrary` 内的 `enabled.txt` 存在，然后重启游戏。
-3. 下载 [QDRandomizer 测试版](QDRandomizer-1.4.0-ui-exp.10.zip)，将压缩包内的 `QDRandomizer` 文件夹解压到：
+3. 下载 [QDRandomizer 测试版](QDRandomizer-1.4.0-ui-exp.11.zip)，将压缩包内的 `QDRandomizer` 文件夹解压到：
    ```text
    ...\QueensDomain\Binaries\Win64\ue4ss\Mods\QDRandomizer
    ```
@@ -47,7 +47,7 @@
 5. 检查日志中出现以下内容：
    ```text
    [VanillaUILibrary] API 1 ready (release 1.0.4)
-   [QDRandomizer] Loaded v1.4.0-ui-exp.10 (data 12)
+   [QDRandomizer] Loaded v1.4.0-ui-exp.11 (data 12)
    ```
 
 <details>
@@ -120,6 +120,12 @@
 - 这些是运行时叠加效果，**不改写已冻结的随机布局文件**；关闭后重启即可恢复基础随机结果（已经领取的物品不会收回）。
 - 匕首腰带效果对尚未领取的腰带生效；商店三叉戟在重新应用物品时生效；能量电池库存随背包自动检测。
 - 三叉戟交换、能量电池库存和匕首腰带保底均可独立开启，也可从合集按钮一键全部开启或全部关闭。
+
+### 🔐 关键道具随机开关（默认关闭）
+
+- 默认保持原版：Shock Rifle、Okubujo's Judgement、Memento Mirror、Azure Torch、True Holy Sword Akunra、Unok's Remains。旧角色冻结布局中的前三件也会在运行时恢复到原版槽位，保持物品总数不变。
+- 开启后将 Shock Rifle、Okubujo's Judgement、Azure Torch、True Holy Sword Akunra 加入普通武器池；Memento Mirror 与 Unok's Remains 加入普通消耗品池。开启属于高风险玩法，可能卡关。
+- 无论开关如何，Holy Sword Endu、Soul Bound Endu、Wind Gem、Vibrant Wind Gem 始终固定；圣剑恩杜与风宝石的原版组合基座不拆分。
 
 ### ⚙️ 其余设置
 

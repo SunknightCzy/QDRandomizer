@@ -53,6 +53,7 @@ return {
     -- Print detailed hook and application diagnostics to UE4SS.log and the
     -- mod's state/qdr.log file.
     DebugLogging = false,
+    RandomizeCriticalItems = false,
 
     -- Write each character's complete frozen layout under state/.
     -- Without this file the layout can still be regenerated from the seed as
