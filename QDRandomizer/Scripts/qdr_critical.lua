@@ -16,13 +16,13 @@ for _, key in ipairs(M.ALWAYS_FIXED_KEYS) do M.ALWAYS_FIXED_SET[key] = true end
 M.OPT_IN_META = {
     wep_magictorch = { name = "Azure Torch", category = "Weapons",
         path = "/Game/Items/Weapons/Torch/Torch_Weapon_Item.Torch_Weapon_Item",
-        pickupClass = "/Game/Items/Weapons/Torch/COL_1Ruin_Torch_Blueprint.COL_1Ruin_Torch_Blueprint_C" },
+        pickupClass = "/Game/Items/Weapons/Torch/COL_1Ruin_Torch_Blueprint.COL_1Ruin_Torch_Blueprint_C" , visual = {["meshPath"]="/Game/Items/Weapons/Torch/Torch_SM.Torch_SM", ["materialOverrides"]={}, ["location"]={["x"]=-0.640625, ["y"]=1.22119140625, ["z"]=-14.008544921875}, ["rotation"]={["pitch"]=4.0981132769957185e-05, ["yaw"]=24.124568939208984, ["roll"]=87.95417785644531}, ["scale"]={["x"]=1.0, ["y"]=1.0, ["z"]=1.0}} },
     wep_flyingsword_secret = { name = "True Holy Sword Akunra", category = "Weapons",
         path = "/Game/Items/Weapons/FlyingSwordTrue/SecretSword.SecretSword",
-        pickupClass = "/Game/Items/Weapons/FlyingSwordTrue/SecretSword_ItemPickup.SecretSword_ItemPickup_C" },
+        pickupClass = "/Game/Items/Weapons/FlyingSwordTrue/SecretSword_ItemPickup.SecretSword_ItemPickup_C" , visual = {["meshPath"]="/Game/Items/Weapons/FlyingSwordTrue/HiddenSword.HiddenSword", ["materialOverrides"]={}, ["location"]={["x"]=0.0, ["y"]=0.0, ["z"]=0.0}, ["rotation"]={["pitch"]=0.0, ["yaw"]=0.0, ["roll"]=0.0}, ["scale"]={["x"]=1.0, ["y"]=1.0, ["z"]=1.0}} },
     kingsword_remnant = { name = "Unok's Remains", category = "Consumables",
         path = "/Game/Items/KeyItems/KingSword_Remnant/KingSword_Remnant_Item.KingSword_Remnant_Item",
-        pickupClass = "/Game/Items/KeyItems/KingSword_Remnant/KingSword_Remnant_BP.KingSword_Remnant_BP_C" },
+        pickupClass = "/Game/Items/KeyItems/KingSword_Remnant/KingSword_Remnant_BP.KingSword_Remnant_BP_C" , visual = {["meshPath"]="/Game/NPCs/King/King_Sword_Dead_Remnant_SM.King_Sword_Dead_Remnant_SM", ["materialOverrides"]={}, ["location"]={["x"]=0.0, ["y"]=64.35984802246094, ["z"]=1.5307568311691284}, ["rotation"]={["pitch"]=0.0, ["yaw"]=0.0, ["roll"]=0.0}, ["scale"]={["x"]=1.5, ["y"]=1.5, ["z"]=1.5}} },
 }
 M.OPT_IN_SLOTS = {
     { id = "M|310_LIB_exterior|COL_1Ruin_Torch_Blueprint", map = "310_LIB_exterior", actor = "COL_1Ruin_Torch_Blueprint", actorClass = "COL_1Ruin_Torch_Blueprint_C", item = "wep_magictorch" },
@@ -36,7 +36,7 @@ function M.augmentData(data)
     for key, meta in pairs(M.OPT_IN_META) do
         if data.items[key] == nil then
             data.items[key] = { name = meta.name, category = meta.category, path = meta.path,
-                pickupClass = meta.pickupClass, pickupWhy = "critical-item-opt-in" }
+                pickupClass = meta.pickupClass, pickupWhy = "critical-item-opt-in", visual = meta.visual }
         end
     end
     local have = {}
